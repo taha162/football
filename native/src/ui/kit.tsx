@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type TextProps, type ViewStyle } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, TextInput, View, type TextInputProps, type TextProps, type ViewStyle } from "react-native";
 import { Image } from "expo-image";
+import { Tap } from "./motion";
 import { fonts, radius, useColors, type Palette } from "./theme";
 
 const makeStyles = (c: Palette) =>
@@ -68,9 +69,9 @@ export function Card({ children, style, onPress, label }: { children: ReactNode;
   const s = useStyles();
   if (!onPress) return <View style={[s.card, style]}>{children}</View>;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.card, pressed && s.pressed, style]} accessibilityRole="button" accessibilityLabel={label}>
+    <Tap onPress={onPress} depth={0.98} style={[s.card, style]} accessibilityRole="button" accessibilityLabel={label}>
       {children}
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -94,15 +95,17 @@ export function Button({
   const look = variant === "primary" ? s.primary : variant === "danger" ? s.danger : variant === "ghost" ? s.ghost : s.secondary;
   const ink = variant === "primary" ? colors.accentInk : variant === "danger" ? colors.danger : colors.ink;
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
       disabled={disabled || busy}
+      feedback={variant === "primary" ? "press" : "tap"}
+      depth={0.96}
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || busy, busy }}
-      style={({ pressed }) => [s.button, look, (disabled || busy) && s.disabled, pressed && s.pressed, style]}
+      style={[s.button, look, style]}
     >
       {busy ? <ActivityIndicator color={ink} /> : <T weight="bold" style={{ color: ink, fontSize: 16 }}>{label}</T>}
-    </Pressable>
+    </Tap>
   );
 }
 

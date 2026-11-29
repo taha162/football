@@ -88,9 +88,12 @@ export const fonts = {
   regular: "Cairo_400Regular",
   semibold: "Cairo_600SemiBold",
   bold: "Cairo_700Bold",
+  /** Numbers on the scoreboard: countdowns, scores, prices large. */
+  score: "BarlowCondensed_700Bold",
+  scoreSemi: "BarlowCondensed_600SemiBold",
 } as const;
 
-export const radius = { card: 20, pill: 999 } as const;
+export const radius = { card: 22, pill: 999 } as const;
 
 interface ThemeState {
   colors: Palette;

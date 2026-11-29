@@ -63,8 +63,8 @@ const config: ExpoConfig = {
     // Asked for at the moment of use only (a picture to send, or the member's own).
     ["expo-image-picker", { photosPermission: "لاختيار صورة من هاتفك لإرسالها أو لصورتك الشخصية.", cameraPermission: "لالتقاط صورة ترسلها في المحادثة، أو لصورتك الشخصية.", microphonePermission: false }],
     ["expo-location", { locationWhenInUsePermission: "لإرسال موقعك في المحادثة حين تختار ذلك." }],
-    // Playing voice notes only, for now: no recording, so no microphone.
-    ["expo-audio", { microphonePermission: false, recordAudioAndroid: false }],
+    // Voice notes: recorded in a conversation (the microphone is asked for then) and played.
+    ["expo-audio", { microphonePermission: "لتسجيل الرسائل الصوتية في المحادثات.", recordAudioAndroid: true }],
     "expo-video",
   ],
   experiments: { typedRoutes: false },
