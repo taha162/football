@@ -40,7 +40,11 @@ import { SkeletonList } from "./skeleton";
 import { useColors } from "./theme";
 
 const a = (key: string, args?: Record<string, string | number>) => st(`admin.${key}`, args);
-const n = (x: number) => new Intl.NumberFormat("ar").format(x);
+// Grouped Arabic-Indic digits, without Intl.NumberFormat (Hermes on Android has no Intl).
+const n = (x: number) =>
+  String(Math.round(x))
+    .replace(/\B(?=(\d{3})+(?!\d))/g, "٬")
+    .replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
 
 function Loading() {
   return <SkeletonList count={3} height={120} />;

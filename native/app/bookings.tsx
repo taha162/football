@@ -88,7 +88,7 @@ export default function Bookings() {
 
   if (!rows) return <Loading />;
   return (
-    <ScrollView
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive"
       contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }}
       refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accentText} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
     >

@@ -77,7 +77,7 @@ export default function EditMatch() {
     );
   }
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <MatchForm
         userId={session?.user.id ?? ""}
         editing

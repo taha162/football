@@ -78,7 +78,7 @@ export default function TeamScreen() {
   const place = [team.area?.name_ar, team.city?.name_ar].filter(Boolean).join("، ");
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 48 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accentText} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 48 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accentText} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
       <LinearGradient colors={["#06120b", "#0f3a1f"]} style={{ padding: 22, paddingTop: 26, alignItems: "center", gap: 8, borderBottomLeftRadius: 34, borderBottomRightRadius: 34 }}>
         <View style={{ position: "absolute", top: 20, width: 220, height: 220, borderRadius: 110, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.06)" }} />
         <Rise>

@@ -20,7 +20,7 @@ export default function NewVenue() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <T muted>{st("venueDashboard.newDescription")}</T>
       <Notice tone="info">{st("venueDashboard.ownershipNote")}</Notice>
       <VenueForm

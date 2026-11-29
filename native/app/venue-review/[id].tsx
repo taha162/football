@@ -16,7 +16,7 @@ export default function ReviewVenue() {
     void supabase().from("venues").select("name").eq("id", id).maybeSingle().then(({ data }) => setName((data as { name?: string } | null)?.name ?? ""));
   }, [id]);
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
       <T weight="bold" style={{ fontSize: 22 }}>{st("review.venueTitle", { name })}</T>
       <T muted>{st("review.privacyNote")}</T>
       <Panel>

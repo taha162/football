@@ -140,7 +140,7 @@ export default function Book() {
   });
 
   return (
-    <ScrollView ref={scroller} contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" ref={scroller} contentContainerStyle={{ padding: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
       {atLimit ? <Notice tone="warning">{`${st("booking.pendingLimitTitle", { count: pending.count })}. ${st("booking.pendingLimitBody")}`}</Notice> : null}
 
       {courts.length > 1 ? (

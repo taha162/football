@@ -17,7 +17,7 @@ export default function Legal() {
   }, [content, navigation]);
   if (!content) return <Empty title="الصفحة غير موجودة" />;
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }}>
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ padding: 20, gap: 18 }}>
       <T muted>{content.intro}</T>
       {content.sections.map((s) => (
         <View key={s.heading} style={{ gap: 6 }}>

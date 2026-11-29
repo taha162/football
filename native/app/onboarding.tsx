@@ -74,7 +74,7 @@ export default function Onboarding() {
 
   if (!cities) return <Loading />;
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ padding: 20, gap: 18 }} keyboardShouldPersistTaps="handled">
       {!editing ? <T weight="bold" style={{ fontSize: 22 }}>أهلاً بك في «الملعب»! أخبرنا كيف تلعب.</T> : null}
       {error ? <Notice tone="danger">{error}</Notice> : null}
       <Field label="الاسم الظاهر" value={name} onChangeText={setName} maxLength={40} />
