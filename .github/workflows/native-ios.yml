@@ -1,0 +1,94 @@
+# Builds the native iPhone app (native/, Expo) on GitHub's Mac runners, as an
+# UNSIGNED .ipa («al-malab-ios-ipa» on the run). There is no Apple Developer
+# account: each person signs it with their own Apple ID on their computer
+# (Sideloadly or AltStore) and installs it on their own iPhone; that signature
+# lasts 7 days, then it is signed again (native/README.md, «iPhone»).
+#
+# Built with IOS_SIDELOAD=1 (app.config.ts): no notifications entitlement,
+# which a free Apple ID can't sign; the app then doesn't ask for them.
+#
+# Runs on pull requests touching native/ and on demand. The repository is
+# public, so GitHub's Mac minutes cost nothing.
+name: Native iPhone
+
+on:
+  pull_request:
+    paths: ["native/**", ".github/workflows/native-ios.yml"]
+  workflow_dispatch:
+    inputs:
+      site_url:
+        description: "The site the app belongs to (empty: production)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: Native iPhone (unsigned .ipa)
+    runs-on: macos-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: native
+    env:
+      IOS_SIDELOAD: "1"
+      APP_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - name: Newest Xcode on the runner
+        run: |
+          XCODE="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - run: npm ci
+      - name: Types
+        run: npx tsc --noEmit
+      - name: Generate the iPhone project
+        env:
+          SITE_URL_INPUT: ${{ inputs.site_url }}
+        run: |
+          if [ -n "$SITE_URL_INPUT" ]; then export APP_SITE_URL="$SITE_URL_INPUT"; fi
+          npx expo prebuild --platform ios --no-install
+      - name: Pods
+        working-directory: native/ios
+        run: pod install
+      - name: Build (unsigned)
+        working-directory: native/ios
+        run: |
+          set -o pipefail
+          WORKSPACE="$(ls -d *.xcworkspace | head -1)"
+          SCHEME="${WORKSPACE%.xcworkspace}"
+          xcodebuild archive \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tail -n 200
+          test -d "$RUNNER_TEMP/app.xcarchive/Products/Applications"
+      - name: Package the .ipa
+        run: |
+          OUT="$RUNNER_TEMP/ipa"
+          mkdir -p "$OUT/Payload"
+          cp -R "$RUNNER_TEMP/app.xcarchive/Products/Applications/"*.app "$OUT/Payload/"
+          (cd "$OUT" && zip -qry al-malab.ipa Payload)
+          ls -lh "$OUT/al-malab.ipa"
+          echo "IPA=$OUT/al-malab.ipa" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: al-malab-ios-ipa
+          path: ${{ env.IPA }}
+          retention-days: 30

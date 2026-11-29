@@ -2,7 +2,7 @@ import { Platform } from "react-native";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
-import { ANDROID_PUSH } from "./config";
+import { ANDROID_PUSH, IOS_PUSH } from "./config";
 import { supabase } from "./supabase";
 
 /**
@@ -21,6 +21,7 @@ export async function registerForPush(): Promise<void> {
   if (Platform.OS === "web" || !Device.isDevice) return;
   // An Android build without Firebase can't get a token (its file is added by the build).
   if (Platform.OS === "android" && !ANDROID_PUSH) return;
+  if (Platform.OS === "ios" && !IOS_PUSH) return;
   try {
     if (Platform.OS === "android") {
       await Notifications.setNotificationChannelAsync("default", { name: "الإشعارات", importance: Notifications.AndroidImportance.HIGH, lightColor: "#b8f23f" });
