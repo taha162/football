@@ -12,8 +12,8 @@ import { FACILITIES, SURFACES } from "@/lib/domain/venue";
 import { parseMoneyInput } from "@/lib/domain/money";
 import { toRpcLocal } from "@/lib/format";
 import { logger } from "@/lib/log";
-import { inspectImage, isPubliclyServed, randomFileName, UPLOAD_CACHE_SECONDS } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
+import { removeVenueImage, uploadVenueImage } from "@/server/venue-image";
 import { deliverWhatsapp } from "@/lib/whatsapp-outbox";
 
 type Rpc = Parameters<Awaited<ReturnType<typeof createClient>>["rpc"]>[0];
@@ -303,25 +303,8 @@ export async function uploadVenueImageAction(_: ActionState, fd: FormData): Prom
   const venue = uuid.safeParse(fd.get("venue_id"));
   const file = fd.get("image");
   if (!venue.success || !(file instanceof File)) return fail("file_missing");
-  const img = await inspectImage(file);
-  if (!img.ok) return fail(img.error);
-  const supabase = await createClient();
-  const path = `${venue.data}/${randomFileName(img.ext)}`;
-  const { error: upErr } = await supabase.storage.from("venue-images").upload(path, img.bytes, { cacheControl: UPLOAD_CACHE_SECONDS, contentType: img.mime });
-  if (upErr) return fail("upload_failed");
-  if (!(await isPubliclyServed("venue-images", path))) {
-    await supabase.storage.from("venue-images").remove([path]);
-    logger.error("storage_not_public", { bucket: "venue-images" });
-    return fail("storage_not_public");
-  }
-  const cover = bool(fd, "as_cover");
-  const { error } = cover
-    ? await supabase.rpc("set_venue_cover", { p_venue_id: venue.data, p_path: path })
-    : await supabase.rpc("add_venue_image", { p_venue_id: venue.data, p_path: path });
-  if (error) {
-    await supabase.storage.from("venue-images").remove([path]);
-    return fail(dbErrorCode(error, "add_venue_image"));
-  }
+  const result = await uploadVenueImage(await createClient(), venue.data, file, bool(fd, "as_cover"));
+  if (!result.ok) return fail(result.code);
   revalidatePath(`/[locale]/venues/${venue.data}`, "layout");
   revalidatePath(`/[locale]/manage/venues/${venue.data}`, "layout");
   return ok("image_uploaded");
@@ -330,10 +313,8 @@ export async function uploadVenueImageAction(_: ActionState, fd: FormData): Prom
 export async function removeVenueImageAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const image = uuid.safeParse(fd.get("image_id"));
   if (!image.success) return fail("invalid");
-  const supabase = await createClient();
-  const { data: path, error } = await supabase.rpc("remove_venue_image", { p_image_id: image.data });
-  if (error) return fail(dbErrorCode(error, "remove_venue_image"));
-  if (path) await supabase.storage.from("venue-images").remove([path as string]);
+  const result = await removeVenueImage(await createClient(), image.data);
+  if (!result.ok) return fail(result.code);
   revalidatePath(`/[locale]/manage/venues/${str(fd, "venue_id")}`, "layout");
   return ok("image_removed");
 }

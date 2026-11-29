@@ -1,4 +1,4 @@
-import { admin, createAuthUser, emailedCode, expect, mosul, PASSWORD, rpc, test, totp, whatsappMessage } from "./fixtures";
+import { admin, createAuthUser, emailedCode, expect, localTime, mosul, PASSWORD, rpc, test, totp, whatsappMessage } from "./fixtures";
 
 /** The native app's endpoints (native/): where the database is, signing in, and deleting the account. */
 test.describe("Native app endpoints", () => {
@@ -208,5 +208,81 @@ test.describe("Native app: teams, groups, two-step", () => {
     const off = await (await step({ step: "off", code: totp(started.data.secret) })).json();
     expect(off.ok).toBe(true);
     expect(await admin("select 1 from auth.mfa_factors where user_id = $1 and status = 'verified'", [me.id])).toHaveLength(0);
+  });
+});
+
+/** The app's venue owner and admin pages (server/venue-image.ts, admin-core.ts, promo-core.ts and the booking endpoint). */
+test.describe("Native app: venues and admin", () => {
+  const as = async (request: import("@playwright/test").APIRequestContext, email: string) => {
+    const { accessToken } = await (await request.post("/api/app/sign-in", { data: { email, password: PASSWORD } })).json();
+    return { Authorization: `Bearer ${accessToken}` };
+  };
+
+  test("a booking from the app, decided by the venue from the app; others are refused", async ({ request }) => {
+    const [owner, customer, stranger] = [await createAuthUser("App owner"), await createAuthUser("App customer"), await createAuthUser("App stranger")];
+    const venue = await rpc<string>(owner.id, "create_venue", { p_name: `App Pitch ${Date.now()}`, p_city_id: await mosul() });
+    const field = await rpc<string>(owner.id, "upsert_venue_field", { p_venue_id: venue, p_field_id: null, p_name: "Field 1", p_surface: "artificial_turf", p_formats: "{5v5}", p_is_covered: false, p_has_lights: true, p_price_per_hour: 30_000 });
+    await rpc(owner.id, "set_venue_opening_hours", { p_venue_id: venue, p_hours: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, opens: "08:00", closes: "02:00" })) });
+    await admin("update public.venues set verification_status = 'verified' where id = $1", [venue]);
+    const [v] = await admin<{ name: string; city_id: string }>("select name, city_id from public.venues where id = $1", [venue]);
+    await rpc(owner.id, "update_venue", { p_venue_id: venue, p_name: v.name, p_city_id: v.city_id, p_booking_mode: "platform", p_min_notice_minutes: 0 });
+    await rpc(owner.id, "set_venue_deposit_instructions", { p_venue_id: venue, p_instructions: "Cash at the desk" });
+
+    expect((await request.post("/api/app/booking", { data: { op: "request", field_id: field, start: localTime(2, 18), duration: 60 } })).status()).toBe(401);
+    const asked = await request.post("/api/app/booking", { headers: await as(request, customer.email), data: { op: "request", field_id: field, start: localTime(2, 18), duration: 60 } });
+    expect(asked.status()).toBe(200);
+    const [booking] = await admin<{ id: string; requested_by: string; status: string }>("select id, requested_by, status from public.bookings where field_id = $1", [field]);
+    expect(booking).toMatchObject({ requested_by: customer.id, status: "requested" });
+
+    const refused = await request.post("/api/app/booking", { headers: await as(request, stranger.email), data: { op: "decide", booking_id: booking.id, approve: true } });
+    expect(refused.status()).toBe(400);
+    expect(await admin("select status from public.bookings where id = $1", [booking.id])).toEqual([{ status: "requested" }]);
+    const decided = await request.post("/api/app/booking", { headers: await as(request, owner.email), data: { op: "decide", booking_id: booking.id, approve: true } });
+    expect(decided.status()).toBe(200);
+    expect(await admin("select status from public.bookings where id = $1", [booking.id])).toEqual([{ status: "confirmed" }]);
+  });
+
+  test("a venue's photos: its managers only, and removing one removes the file", async ({ request }) => {
+    const [owner, stranger] = [await createAuthUser("Photo owner"), await createAuthUser("Photo stranger")];
+    const venue = await rpc<string>(owner.id, "create_venue", { p_name: `Photo Pitch ${Date.now()}`, p_city_id: await mosul() });
+    const send = async (email: string, cover = false) =>
+      request.post("/api/app/venue-image", { headers: await as(request, email), multipart: { venue_id: venue, ...(cover ? { as_cover: "1" } : {}), image: { name: "p.png", mimeType: "image/png", buffer: PHOTO } } });
+    expect((await send(stranger.email)).status()).toBe(400);
+    expect((await send(owner.email, true)).status()).toBe(200);
+    const [cover] = await admin<{ cover_image_path: string }>("select cover_image_path from public.venues where id = $1", [venue]);
+    expect(cover.cover_image_path).toMatch(new RegExp(`^${venue}/`));
+    expect((await send(owner.email)).status()).toBe(200);
+    const [img] = await admin<{ id: string; path: string }>("select id, path from public.venue_images where venue_id = $1", [venue]);
+    expect(img.path).toMatch(new RegExp(`^${venue}/`));
+    const removed = await request.post("/api/app/venue-image", { headers: await as(request, owner.email), multipart: { image_id: img.id } });
+    expect(removed.status()).toBe(200);
+    expect(await admin("select 1 from public.venue_images where id = $1", [img.id])).toHaveLength(0);
+    expect(await admin("select 1 from storage.objects where bucket_id = 'venue-images' and name = $1", [img.path])).toHaveLength(0);
+  });
+
+  test("admin actions: a member is refused (and nothing changes); an admin's go through and are recorded", async ({ request }) => {
+    const [member, target, boss] = [await createAuthUser("Plain member"), await createAuthUser("Target member"), await createAuthUser("App admin", { admin: true })];
+    const mine = await as(request, member.email);
+    const refused = await request.post("/api/app/admin", { headers: mine, data: { op: "set_role", user_id: member.id, role: "admin", grant: true } });
+    expect(refused.status()).toBe(400);
+    expect((await refused.json()).error).toBe("forbidden");
+    expect(await admin("select role from public.user_roles where user_id = $1", [member.id])).toEqual([]);
+    expect((await request.post("/api/app/admin", { headers: mine, data: { op: "set_user_status", user_id: target.id, status: "suspended", reason: "x" } })).status()).toBe(400);
+    expect(await admin("select status from public.profiles where id = $1", [target.id])).toEqual([{ status: "active" }]);
+    expect((await request.post("/api/app/admin", { headers: mine, data: { op: "no_such_op" } })).status()).toBe(400);
+    expect((await request.post("/api/app/admin", { data: { op: "set_user_status" } })).status()).toBe(401);
+    // Media of reported messages: moderators and admins only.
+    expect((await request.post("/api/app/reported-media", { headers: mine, data: { message_ids: [1] } })).status()).toBe(403);
+    expect((await request.post("/api/app/promotion", { headers: mine, multipart: { op: "status" } })).status()).toBe(403);
+
+    const headers = await as(request, boss.email);
+    const suspended = await request.post("/api/app/admin", { headers, data: { op: "set_user_status", user_id: target.id, status: "suspended", reason: "Spam" } });
+    expect(await suspended.json()).toMatchObject({ ok: true, message: "user_suspended" });
+    expect(await admin("select status from public.profiles where id = $1", [target.id])).toEqual([{ status: "suspended" }]);
+    expect(await admin("select 1 from public.audit_logs where actor_id = $1 and entity_id = $2", [boss.id, target.id])).not.toHaveLength(0);
+    const granted = await request.post("/api/app/admin", { headers, data: { op: "set_role", user_id: target.id, role: "moderator", grant: true } });
+    expect((await granted.json()).ok).toBe(true);
+    expect(await admin("select role from public.user_roles where user_id = $1", [target.id])).toEqual([{ role: "moderator" }]);
+    expect((await (await request.post("/api/app/admin", { headers, data: { op: "delete_member", user_id: target.id, confirm: "no" } })).json()).field).toEqual({ name: "confirm", error: "delete_word" });
   });
 });

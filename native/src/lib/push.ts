@@ -67,6 +67,7 @@ export function screenFor(href: unknown): string | null {
     [/^\/settings/, () => "/settings"],
     [/^\/opponents/, () => "/opponents"],
     [/^\/profile/, () => "/profile"],
+    [/^\/admin\/(reports|users|venues|content|bookings|promotions|audit|settings)/, (m) => `/admin/${m[1]}`],
     [/^\/admin/, () => "/admin"],
     [/^\/notifications/, () => "/notifications"],
   ];

@@ -4,6 +4,7 @@ import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useAuth } from "../../src/lib/auth";
 import { dbCode, errorText } from "../../src/lib/errors";
 import { clock, comingDays, formatDateTime, formatPrice } from "../../src/lib/format";
+import { siteApi } from "../../src/lib/api";
 import { supabase } from "../../src/lib/supabase";
 import { st } from "../../src/lib/texts";
 import { Button, Card, Empty, Field, Loading, Notice, T } from "../../src/ui/kit";
@@ -40,7 +41,7 @@ const DURATIONS = [60, 90, 120, 150, 180];
  * sends the request (request_booking). The database decides everything.
  */
 export default function Book() {
-  const { venue: venueId } = useLocalSearchParams<{ venue: string }>();
+  const { venue: venueId, match } = useLocalSearchParams<{ venue: string; match?: string }>();
   const { session } = useAuth();
   const router = useRouter();
   const navigation = useNavigation();
@@ -112,9 +113,10 @@ export default function Book() {
     if (!field || !time) return;
     setBusy(true);
     setError(null);
-    const { error: e } = await supabase().rpc("request_booking", { p_field_id: field, p_start_local: `${date} ${time}`, p_duration_minutes: duration, p_note: note.trim() || null });
+    // Through the site, which sends the venue its WhatsApp message at once (as when booking on the site).
+    const res = await siteApi("/api/app/booking", { op: "request", field_id: field, start: `${date} ${time}`, duration, note: note.trim() || undefined, match_id: match || undefined }, true);
     setBusy(false);
-    if (e) return setError(errorText(dbCode(e)));
+    if (res.error) return setError(errorText(res.error));
     router.replace({ pathname: "/bookings", params: { booked: "1" } });
   };
 

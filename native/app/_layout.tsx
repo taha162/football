@@ -143,6 +143,12 @@ function Routes() {
       <Stack.Screen name="group-new" options={{ title: "مجموعة جديدة" }} />
       <Stack.Screen name="group/[id]" options={{ title: "" }} />
       <Stack.Screen name="security" options={{ title: "الأمان" }} />
+      <Stack.Screen name="manage/index" options={{ title: "لوحة الملعب" }} />
+      <Stack.Screen name="manage/venue-new" options={{ title: "أضف ملعباً" }} />
+      <Stack.Screen name="manage/venue/[id]" options={{ title: "" }} />
+      <Stack.Screen name="manage/tournaments" options={{ title: "" }} />
+      <Stack.Screen name="admin/index" options={{ title: "لوحة الإدارة" }} />
+      <Stack.Screen name="admin/[section]" options={{ title: "لوحة الإدارة" }} />
     </Stack>
   );
 }

@@ -5,6 +5,7 @@ import { Icon } from "../src/ui/icons";
 import { useAuth } from "../src/lib/auth";
 import { dbCode, errorText } from "../src/lib/errors";
 import { formatDateTime, formatPrice, formatTime } from "../src/lib/format";
+import { siteApi } from "../src/lib/api";
 import { supabase } from "../src/lib/supabase";
 import { st } from "../src/lib/texts";
 import { Badge, Button, Card, Empty, Field, Loading, Notice, T } from "../src/ui/kit";
@@ -76,6 +77,15 @@ export default function Bookings() {
     await load();
   };
 
+  // Through the site, which tells the venue on WhatsApp at once (as when cancelling on the site).
+  const cancel = async (bookingId: string) => {
+    setMessage(null);
+    const res = await siteApi("/api/app/booking", { op: "cancel", booking_id: bookingId }, true);
+    if (res.error) return setMessage({ tone: "danger", text: errorText(res.error) });
+    setMessage({ tone: "success", text: "أُلغي الحجز." });
+    await load();
+  };
+
   if (!rows) return <Loading />;
   return (
     <ScrollView
@@ -134,7 +144,7 @@ export default function Bookings() {
                   onPress={() =>
                     Alert.alert(st("bookings.cancelTitle"), st("bookings.cancelCustomerNote"), [
                       { text: "تراجع", style: "cancel" },
-                      { text: st("bookings.cancel"), style: "destructive", onPress: () => void call("cancel_booking", { p_booking_id: b.id }, "أُلغي الحجز.") },
+                      { text: st("bookings.cancel"), style: "destructive", onPress: () => void cancel(b.id) },
                     ])
                   }
                 />
