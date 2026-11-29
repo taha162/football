@@ -7,20 +7,12 @@ import { z } from "zod";
 import { redirect } from "@/i18n/navigation";
 import { isLocale } from "@/i18n/routing";
 import { dbErrorCode, fail, ok, str, uuid, type ActionState } from "@/lib/actions";
-import { logger } from "@/lib/log";
 import { removeMessageFiles } from "@/lib/message-files";
-import { isVideoSignature, isVideoType, MAX_POSTER_BYTES, MAX_VIDEO_BYTES, MESSAGE_VIDEOS, posterPathOf, VIDEO_PATH, videoExtensionOf } from "@/lib/message-video";
-import { inspectImage, randomFileName, UPLOAD_CACHE_SECONDS } from "@/lib/storage";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { drainPush, pushEnabled } from "@/server/push";
 import { sendMessage } from "@/server/message-send";
+import { beginVideoUpload, sendVideoMessage } from "@/server/video-core";
 
-
-const fileOf = (fd: FormData, key: string): File | null => {
-  const v = fd.get(key);
-  return v instanceof File && v.size > 0 ? v : null;
-};
 
 /**
  * Sends text and/or one attachment: a picture, a location or a voice note.
@@ -37,105 +29,27 @@ export async function sendMessageAction(_: ActionState, fd: FormData): Promise<A
   return ok(undefined, result.id);
 }
 
-/**
- * Step one of sending a video (migration 0045): the database says whether this
- * member may send one here now (a member, not locked, within the hourly
- * limit); then a one-time link to upload the file straight to storage, to a
- * name chosen here in the conversation's folder. The site's own server never
- * carries the video: it refuses requests over 4.5 MB.
- */
+/** Step one of sending a video (server/video-core.ts, shared with the phone app). */
 export async function startVideoUpload(
   conversationId: string,
   file: { type: string; size: number },
 ): Promise<{ ok: true; path: string; url: string } | { ok: false; error: string }> {
-  const conv = uuid.safeParse(conversationId);
-  if (!conv.success || !file || typeof file.size !== "number") return { ok: false, error: "invalid" };
-  if (!isVideoType(file.type)) return { ok: false, error: "video_type_not_allowed" };
-  if (!Number.isFinite(file.size) || file.size <= 0) return { ok: false, error: "file_missing" };
-  if (file.size > MAX_VIDEO_BYTES) return { ok: false, error: "video_too_large" };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("begin_video_upload", { p_conversation_id: conv.data });
-  if (error) return { ok: false, error: dbErrorCode(error, "begin_video_upload") };
-  const admin = createAdminClient();
-  if (!admin) return { ok: false, error: "generic" };
-  const path = `${conv.data}/${randomFileName(videoExtensionOf(file.type))}`;
-  const { data, error: signError } = await admin.storage.from(MESSAGE_VIDEOS).createSignedUploadUrl(path);
-  if (signError || !data?.signedUrl) {
-    logger.error("message_video_upload_link_failed", { message: signError?.message.slice(0, 120) ?? "no link" });
-    return { ok: false, error: "upload_failed" };
-  }
-  return { ok: true, path, url: data.signedUrl };
+  return beginVideoUpload(await createClient(), conversationId, file);
 }
 
-/**
- * The first bytes of a stored file: storage answers a range request with just
- * those. Never waits more than 8 seconds (an unanswered check fails safe: the
- * file is removed and the member asked to try again).
- */
-async function firstBytes(url: string, count = 64): Promise<Uint8Array> {
-  const res = await fetch(url, { headers: { Range: `bytes=0-${count - 1}` }, signal: AbortSignal.timeout(8000) });
-  // 206: the range; 200: a storage that ignores ranges (the whole file, cut here).
-  if (res.status !== 206 && res.status !== 200) return new Uint8Array();
-  return new Uint8Array(await res.arrayBuffer()).subarray(0, count);
-}
-
-/**
- * Step two: the uploaded video becomes a message. Its first bytes must be a
- * video's (not the name or type the browser gave); its still (a small JPEG
- * made in the browser) is stored beside it; then the database records the
- * message. Whatever fails, the uploaded files are removed again.
- */
+/** Step two: the uploaded video becomes a message (server/video-core.ts). */
 export async function sendVideoMessageAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const conv = uuid.safeParse(fd.get("conversation_id"));
-  const path = String(fd.get("video_path") ?? "");
-  const body = str(fd, "body") ?? "";
-  if (!conv.success || !VIDEO_PATH.test(path) || !path.startsWith(`${conv.data}/`)) return fail("invalid");
-  if (body.length > 2000) return fail("validation", { body: "too_long" });
-  // Its length, when the browser could tell (shown on the video).
-  const seconds = Math.round(Number(fd.get("video_seconds")));
-  const length = Number.isFinite(seconds) && seconds >= 1 && seconds <= 3600 ? seconds : null;
-  const supabase = await createClient();
-  // RLS: the conversation is visible only to its members.
-  const { data: member } = await supabase.from("conversations").select("id, is_locked").eq("id", conv.data).maybeSingle();
-  if (!member) return fail("conversation_not_found");
-  if (member.is_locked) return fail("conversation_locked");
-  const admin = createAdminClient();
-  if (!admin) return fail("generic");
-  const storage = admin.storage.from(MESSAGE_VIDEOS);
-  const discard = () => storage.remove([path, posterPathOf(path)]);
-  const { data: link } = await storage.createSignedUrl(path, 60);
-  const head = link?.signedUrl ? await firstBytes(link.signedUrl).catch(() => new Uint8Array()) : new Uint8Array();
-  if (!isVideoSignature(head)) {
-    await discard();
-    return fail(head.length ? "video_type_not_allowed" : "upload_failed");
-  }
-  const poster = fileOf(fd, "poster");
-  if (poster && poster.size <= MAX_POSTER_BYTES) {
-    const still = await inspectImage(poster);
-    if (still.ok && still.mime === "image/jpeg") {
-      const { error: posterError } = await storage.upload(posterPathOf(path), still.bytes, {
-        cacheControl: UPLOAD_CACHE_SECONDS,
-        contentType: "image/jpeg",
-        upsert: false,
-      });
-      // The still is a nicety: the video is sent without it.
-      if (posterError) logger.warn("message_video_poster_failed", { message: posterError.message.slice(0, 120) });
-    }
-  }
-  const { data, error } = await supabase.rpc("send_message", {
-    p_conversation_id: conv.data,
-    p_body: body,
-    p_video_path: path,
-    ...(length ? { p_video_seconds: length } : {}),
-  });
-  if (error) {
-    await discard();
-    return fail(dbErrorCode(error, "send_message"));
-  }
+  const poster = fd.get("poster");
+  const res = await sendVideoMessage(
+    await createClient(),
+    { conversation_id: fd.get("conversation_id"), video_path: fd.get("video_path"), body: str(fd, "body") ?? "", video_seconds: fd.get("video_seconds") },
+    poster instanceof File && poster.size > 0 ? poster : null,
+  );
+  if (!res.ok) return fail(res.code, res.fields);
   revalidatePath("/[locale]/messages", "layout");
   // The others' phones hear of it now, once the answer is on its way (migration 0051).
   if (pushEnabled()) after(() => drainPush().then(() => undefined));
-  return ok(undefined, data);
+  return ok(undefined, res.id);
 }
 
 export async function markConversationReadAction(conversationId: string): Promise<void> {

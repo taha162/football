@@ -152,6 +152,31 @@ test.describe("Native app files", () => {
     expect((await outsider.json()).error).toBe("conversation_not_found");
     expect((await request.post("/api/app/message", { multipart: { conversation_id: conv, body: "hi" } })).status()).toBe(401);
   });
+
+  test("a video: a one-time link, the file straight to storage, then checked and sent; not a video is refused and removed", async ({ request }) => {
+    const [me, friend, stranger] = [await createAuthUser("App video"), await createAuthUser("App video friend"), await createAuthUser("App video stranger")];
+    const conv = await rpc<string>(me.id, "start_direct_conversation", { p_user_id: friend.id });
+    const headers = await signedIn(request, me.email);
+    const start = async (h: Record<string, string>) => (await request.post("/api/app/video", { headers: h, multipart: { op: "start", conversation_id: conv, type: "video/mp4", size: "4096" } })).json();
+    expect((await start(await signedIn(request, stranger.email))).error).toBeTruthy();
+    expect((await request.post("/api/app/video", { headers, multipart: { op: "start", conversation_id: conv, type: "video/avi", size: "10" } })).status()).toBe(400);
+
+    const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypmp42"), Buffer.alloc(4084)]);
+    const put = (url: string, body: Buffer) => request.put(url, { headers: { "content-type": "video/mp4", "x-upsert": "false", apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY! }, data: body });
+    const ok = await start(headers);
+    expect(ok.path).toMatch(new RegExp(`^${conv}/`));
+    expect((await put(ok.url, mp4)).ok()).toBe(true);
+    const sent = await request.post("/api/app/video", { headers, multipart: { op: "send", conversation_id: conv, video_path: ok.path, video_seconds: "7", body: "هدف اليوم", poster: { name: "poster.jpg", mimeType: "image/png", buffer: PHOTO } } });
+    expect(sent.status()).toBe(200);
+    const [row] = await admin<{ video_path: string; sender_id: string; body: string }>("select video_path, sender_id, body from public.messages where id = $1", [(await sent.json()).id]);
+    expect(row).toEqual({ video_path: ok.path, sender_id: me.id, body: "هدف اليوم" });
+
+    const fake = await start(headers);
+    expect((await put(fake.url, Buffer.from("not a video, just text pretending"))).ok()).toBe(true);
+    const refused = await request.post("/api/app/video", { headers, multipart: { op: "send", conversation_id: conv, video_path: fake.path } });
+    expect((await refused.json()).error).toBe("video_type_not_allowed");
+    expect(await admin("select 1 from storage.objects where bucket_id = 'message-videos' and name = $1", [fake.path])).toHaveLength(0);
+  });
 });
 
 /** The app's team logos, group photos and two-step verification (server/team-logo.ts, group-photo.ts, mfa-core.ts). */

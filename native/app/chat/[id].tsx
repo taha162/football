@@ -12,6 +12,8 @@ import { useAuth } from "../../src/lib/auth";
 import { dbCode, errorText } from "../../src/lib/errors";
 import { formatDay, formatTime } from "../../src/lib/format";
 import { pickPicture, siteUpload, type UploadFile } from "../../src/lib/media";
+import { pickVideo, sendVideo } from "../../src/lib/video";
+import type { UploadTask } from "expo-file-system/legacy";
 import { st } from "../../src/lib/texts";
 import { Menu, PromptSheet, type MenuItem } from "../../src/ui/menu";
 import { haptic, Tap } from "../../src/ui/motion";
@@ -194,6 +196,28 @@ export default function Chat() {
     const picked = await pickPicture(source, { max: 1600, thumb: 480 });
     if (picked) await sendAttachment({}, { image: picked.uri, image_thumb: picked.thumb });
   };
+  // A video: a one-time link from the site, the file straight to storage (with its progress), then the message (as on the site).
+  const [videoProgress, setVideoProgress] = useState<number | null>(null);
+  const upload = useRef<UploadTask | null>(null);
+  const sendVideoFrom = async (source: "library" | "camera") => {
+    setError(null);
+    const picked = await pickVideo(source);
+    if (!picked) return;
+    if ("error" in picked) return setError(errorText(picked.error));
+    setSending(true);
+    setVideoProgress(0);
+    const body = text.trim();
+    const res = await sendVideo(id, picked, body, setVideoProgress, upload);
+    setSending(false);
+    setVideoProgress(null);
+    if (res.error) return setError(errorText(res.error));
+    haptic.success();
+    if (body) setText("");
+  };
+  const cancelVideo = () => {
+    void upload.current?.cancelAsync();
+    upload.current = null;
+  };
   const sendLocation = async () => {
     const { granted } = await Location.requestForegroundPermissionsAsync();
     if (!granted) return setError("اسمح للتطبيق بمعرفة موقعك من إعدادات الهاتف لإرساله.");
@@ -303,6 +327,21 @@ export default function Chat() {
         }}
         ListEmptyComponent={<T muted style={{ textAlign: "center", padding: 24, transform: [{ scaleY: -1 }] }}>لا رسائل بعد. ابدأ المحادثة.</T>}
       />
+      {videoProgress != null ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 8 }} accessibilityLiveRegion="polite">
+          <View style={{ flex: 1, gap: 4 }}>
+            <T weight="semibold" style={{ fontSize: 13 }}>{st("messages.uploadingVideo")} · {st("messages.uploadPercent", { percent: Math.round(videoProgress * 100) })}</T>
+            <View style={{ height: 5, borderRadius: 3, backgroundColor: colors.line, overflow: "hidden" }}>
+              <View style={{ width: `${Math.round(videoProgress * 100)}%`, height: 5, backgroundColor: colors.accentText }} />
+            </View>
+          </View>
+          {Platform.OS !== "web" ? (
+            <Tap onPress={cancelVideo} accessibilityRole="button" accessibilityLabel={st("messages.removeVideo")} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: `${colors.danger}18`, alignItems: "center", justifyContent: "center" }}>
+              <Icon name="close" size={18} color={colors.danger} />
+            </Tap>
+          ) : null}
+        </View>
+      ) : null}
       {error ? (
         <View style={{ paddingHorizontal: 12 }}>
           <Notice tone="danger">{error}</Notice>
@@ -334,7 +373,7 @@ export default function Chat() {
             onPress={() => setAttachMenu(true)}
             disabled={sending}
             accessibilityRole="button"
-            accessibilityLabel="إرفاق صورة أو موقع"
+            accessibilityLabel="إرفاق صورة أو فيديو أو موقع"
             style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface2, alignItems: "center", justifyContent: "center" }}
           >
             {sending ? <ActivityIndicator color={colors.muted} /> : <Icon name="add" size={24} color={colors.ink} weight="bold" />}
@@ -376,6 +415,8 @@ export default function Chat() {
           items={[
             { icon: "picture", label: "صورة من المعرض", onPress: () => void sendPicture("library") },
             { icon: "camera", label: "التقاط صورة", onPress: () => void sendPicture("camera") },
+            { icon: "play", label: "فيديو من المعرض", hint: "حتى 50 ميغابايت", onPress: () => void sendVideoFrom("library") },
+            { icon: "camera", label: "تصوير فيديو", onPress: () => void sendVideoFrom("camera") },
             { icon: "venue", label: st("messages.shareLocation"), onPress: () => void sendLocation() },
           ]}
           onClose={() => setAttachMenu(false)}

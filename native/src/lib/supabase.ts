@@ -11,10 +11,12 @@ import { secureStorage } from "./secure-storage";
  */
 let client: SupabaseClient | null = null;
 let storageBase = "";
+let anon = "";
 
 export function initSupabase(config: RemoteConfig): SupabaseClient {
   if (client) return client;
   storageBase = `${config.supabaseUrl}/storage/v1/object/public`;
+  anon = config.supabaseAnonKey;
   client = createClient(config.supabaseUrl, config.supabaseAnonKey, {
     // The phone's keychain; a browser (a preview of the screens only, never shipped) has none.
     auth: { storage: Platform.OS === "web" ? AsyncStorage : secureStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
@@ -26,6 +28,9 @@ export function initSupabase(config: RemoteConfig): SupabaseClient {
   });
   return client;
 }
+
+/** The public (anon) key, for requests that go straight to storage (a video's one-time upload link). */
+export const anonKey = () => anon;
 
 export function supabase(): SupabaseClient {
   if (!client) throw new Error("supabase_not_ready");
