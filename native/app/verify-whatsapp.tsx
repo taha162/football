@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { siteApi } from "../src/lib/api";
 import { useAuth } from "../src/lib/auth";
+import { supabase } from "../src/lib/supabase";
 import { Button, Card, Loading, Notice, T } from "../src/ui/kit";
 import { useColors } from "../src/ui/theme";
 
@@ -34,6 +35,14 @@ export default function VerifyWhatsapp() {
       if (done.current) return;
       const res = await siteApi<{ state?: string; next?: string; accessToken?: string; refreshToken?: string }>("/api/app/whatsapp", { ticket });
       if (res.state === "pending" || res.error) return;
+      if (res.state === "done" && res.next === "settings") {
+        // A new number for this account: it is now the account's; the session learns it.
+        done.current = true;
+        clearInterval(timer);
+        await supabase().auth.refreshSession();
+        router.replace({ pathname: "/settings", params: { changed: "phone" } });
+        return;
+      }
       if (res.state === "done" && res.accessToken && res.refreshToken) {
         done.current = true;
         clearInterval(timer);

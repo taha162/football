@@ -1,11 +1,11 @@
 import { useCallback, useState } from "react";
 import { ScrollView, Switch, View } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "../src/lib/auth";
 import { dbCode, errorText, fieldText } from "../src/lib/errors";
 import { publicUrl, supabase } from "../src/lib/supabase";
 import { st } from "../src/lib/texts";
-import { WideButton } from "../src/ui/bits";
+import { SmallButton, WideButton } from "../src/ui/bits";
 import { Avatar, Button, Card, Field, Loading, Notice, T } from "../src/ui/kit";
 import { useColors } from "../src/ui/theme";
 
@@ -43,7 +43,10 @@ export default function Settings() {
   const [hidden, setHidden] = useState(false);
   const [blocked, setBlocked] = useState<{ blocked_id: string; profile: { display_name: string; avatar_path: string | null } | null }[]>([]);
   const [username, setUsername] = useState(profile?.username ?? "");
-  const [message, setMessage] = useState<{ tone: "danger" | "success"; text: string } | null>(null);
+  const { changed } = useLocalSearchParams<{ changed?: string }>();
+  const [message, setMessage] = useState<{ tone: "danger" | "success"; text: string } | null>(
+    changed === "email" ? { tone: "success", text: st("settings.emailChanged") } : changed === "phone" ? { tone: "success", text: st("settings.phoneChanged") } : null,
+  );
   const [usernameError, setUsernameError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -106,6 +109,14 @@ export default function Settings() {
             <T style={{ flex: 1, direction: "ltr" }}>+{session.user.phone}</T>
           </View>
         ) : null}
+        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+          <SmallButton
+            icon="mail"
+            label={session?.user.email && !session.user.email.endsWith("@phone.malaab.invalid") ? st("settings.changeEmail") : st("settings.addEmail")}
+            onPress={() => router.push({ pathname: "/account-contact", params: { kind: "email" } })}
+          />
+          <SmallButton icon="whatsapp" label={session?.user.phone ? st("settings.changePhone") : st("settings.addPhone")} onPress={() => router.push({ pathname: "/account-contact", params: { kind: "phone" } })} />
+        </View>
         <T muted style={{ fontSize: 12 }}>{st("settings.deleteNote")}</T>
       </Card>
 

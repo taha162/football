@@ -147,6 +147,7 @@ function Routes() {
       <Stack.Screen name="manage/venue-new" options={{ title: "أضف ملعباً" }} />
       <Stack.Screen name="manage/venue/[id]" options={{ title: "" }} />
       <Stack.Screen name="manage/tournaments" options={{ title: "" }} />
+      <Stack.Screen name="account-contact" options={{ title: "البريد ورقم الهاتف" }} />
       <Stack.Screen name="admin/index" options={{ title: "لوحة الإدارة" }} />
       <Stack.Screen name="admin/[section]" options={{ title: "لوحة الإدارة" }} />
     </Stack>
