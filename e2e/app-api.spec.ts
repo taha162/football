@@ -1,4 +1,4 @@
-import { admin, createAuthUser, emailedCode, expect, PASSWORD, rpc, test, whatsappMessage } from "./fixtures";
+import { admin, createAuthUser, emailedCode, expect, mosul, PASSWORD, rpc, test, totp, whatsappMessage } from "./fixtures";
 
 /** The native app's endpoints (native/): where the database is, signing in, and deleting the account. */
 test.describe("Native app endpoints", () => {
@@ -151,5 +151,62 @@ test.describe("Native app files", () => {
     const outsider = await request.post("/api/app/message", { headers: await signedIn(request, stranger.email), multipart: { conversation_id: conv, image: { name: "pitch.png", mimeType: "image/png", buffer: PHOTO } } });
     expect((await outsider.json()).error).toBe("conversation_not_found");
     expect((await request.post("/api/app/message", { multipart: { conversation_id: conv, body: "hi" } })).status()).toBe(401);
+  });
+});
+
+/** The app's team logos, group photos and two-step verification (server/team-logo.ts, group-photo.ts, mfa-core.ts). */
+test.describe("Native app: teams, groups, two-step", () => {
+  const signIn = async (request: import("@playwright/test").APIRequestContext, email: string) => (await request.post("/api/app/sign-in", { data: { email, password: PASSWORD } })).json() as Promise<{ accessToken: string; refreshToken: string }>;
+
+  test("a team's logo: its managers only, and the old one removed", async ({ request }) => {
+    const [captain, player] = [await createAuthUser("Captain"), await createAuthUser("Player")];
+    const team = await rpc<string>(captain.id, "create_team", { p_name: `Team ${Date.now()}`, p_city_id: await mosul() });
+    await admin("insert into public.team_members (team_id, user_id, role) values ($1, $2, 'player')", [team, player.id]);
+    const send = async (email: string) =>
+      request.post("/api/app/team-logo", { headers: { Authorization: `Bearer ${(await signIn(request, email)).accessToken}` }, multipart: { team_id: team, logo: { name: "logo.png", mimeType: "image/png", buffer: PHOTO } } });
+    expect((await send(player.email)).status()).toBe(400);
+    const first = await (await send(captain.email)).json();
+    const second = await (await send(captain.email)).json();
+    expect(first.path).toMatch(new RegExp(`^${team}/`));
+    expect(await admin("select logo_path from public.teams where id = $1", [team])).toEqual([{ logo_path: second.path }]);
+    const stored = await admin<{ name: string }>("select name from storage.objects where bucket_id = 'team-logos' and name like $1", [`${team}/%`]);
+    expect(stored.map((o) => o.name)).toEqual([second.path]);
+  });
+
+  test("a group's photo: its admins only; removing it removes the file", async ({ request }) => {
+    const [me, friend] = [await createAuthUser("Group admin"), await createAuthUser("Group member")];
+    await admin("insert into public.friendships (user_a, user_b, requested_by, status, accepted_at) values (least($1::uuid, $2::uuid), greatest($1::uuid, $2::uuid), $1, 'accepted', now())", [me.id, friend.id]);
+    const group = await rpc<string>(me.id, "create_group", { p_title: "Friday five", p_member_ids: [friend.id] });
+    const as = async (email: string) => ({ Authorization: `Bearer ${(await signIn(request, email)).accessToken}` });
+    const refused = await request.post("/api/app/group-photo", { headers: await as(friend.email), multipart: { conversation_id: group, photo: { name: "g.png", mimeType: "image/png", buffer: PHOTO } } });
+    expect((await refused.json()).error).toBe("not_group_admin");
+    const headers = await as(me.email);
+    expect((await request.post("/api/app/group-photo", { headers, multipart: { conversation_id: group, photo: { name: "g.png", mimeType: "image/png", buffer: PHOTO } } })).status()).toBe(200);
+    expect(await admin("select 1 from storage.objects where bucket_id = 'group-photos' and name like $1", [`${group}/%`])).toHaveLength(1);
+    expect((await request.post("/api/app/group-photo", { headers, multipart: { conversation_id: group, remove: "1" } })).status()).toBe(200);
+    expect(await admin("select photo_path from public.conversations where id = $1", [group])).toEqual([{ photo_path: null }]);
+    expect(await admin("select 1 from storage.objects where bucket_id = 'group-photos' and name like $1", [`${group}/%`])).toHaveLength(0);
+  });
+
+  test("two-step from the app: turned on with the app's code, then needed, then off", async ({ request }) => {
+    const me = await createAuthUser("Two step app");
+    let session = await signIn(request, me.email);
+    const step = (body: Record<string, unknown>) => request.post("/api/app/second-factor", { data: { ...body, accessToken: session.accessToken, refreshToken: session.refreshToken } });
+    const started = await (await step({ step: "start" })).json();
+    expect(started.data.secret).toBeTruthy();
+    expect(started.data.uri).toContain("otpauth://");
+    expect((await (await step({ step: "confirm", factorId: started.data.factorId, code: "000000" })).json()).error).toBe("invalid_code");
+    const confirmed = await (await step({ step: "confirm", factorId: started.data.factorId, code: totp(started.data.secret) })).json();
+    expect(confirmed.ok).toBe(true);
+    // A new sign-in now owes the second step; the code passes it.
+    const fresh = await signIn(request, me.email);
+    expect((await request.post("/api/app/sign-in", { data: { email: me.email, password: PASSWORD } }).then((r) => r.json())).secondStep).toBe(true);
+    session = fresh;
+    const verified = await (await step({ step: "verify", code: totp(started.data.secret) })).json();
+    expect(verified.ok).toBe(true);
+    session = verified.session;
+    const off = await (await step({ step: "off", code: totp(started.data.secret) })).json();
+    expect(off.ok).toBe(true);
+    expect(await admin("select 1 from auth.mfa_factors where user_id = $1 and status = 'verified'", [me.id])).toHaveLength(0);
   });
 });
