@@ -3,7 +3,22 @@ import texts from "./site-texts.json";
 type Tree = { [key: string]: string | Tree };
 type Args = Record<string, string | number | boolean | null | undefined>;
 
-const plural = new Intl.PluralRules("ar");
+/**
+ * Arabic's plural forms (CLDR): zero, one, two, few (3–10), many (11–99),
+ * other. Written out because Hermes, the app's engine on phones, has no
+ * Intl.PluralRules: calling it there closed the app as it opened.
+ */
+export function arabicPlural(n: number): "zero" | "one" | "two" | "few" | "many" | "other" {
+  if (!Number.isInteger(n)) return "other";
+  const r = Math.abs(n) % 100;
+  if (n === 0) return "zero";
+  if (n === 1) return "one";
+  if (n === 2) return "two";
+  if (r >= 3 && r <= 10) return "few";
+  if (r >= 11 && r <= 99) return "many";
+  return "other";
+}
+const plural = { select: arabicPlural };
 
 /** The text inside the braces that open at `start` (nested braces kept). */
 function block(src: string, start: number): [string, number] {

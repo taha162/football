@@ -84,6 +84,13 @@ jobs:
           name: al-malab-native-apk
           path: native/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 14
+      # Turns a crash's position in the app's code (1:123456 in the phone's log) back into the file and line.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: al-malab-android-sourcemap
+          path: native/android/app/build/generated/sourcemaps/react/release/index.android.bundle.map
+          retention-days: 14
+          if-no-files-found: ignore
       - name: Signed bundle for Google Play
         if: ${{ inputs.release }}
         working-directory: native/android

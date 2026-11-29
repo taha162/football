@@ -1,14 +1,19 @@
 import { Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
-import { createUploadTask, FileSystemUploadType, type UploadTask } from "expo-file-system/legacy";
-import { getThumbnailAsync } from "expo-video-thumbnails";
+import type { UploadTask } from "expo-file-system/legacy";
 import { siteUpload } from "./media";
 import { anonKey } from "./supabase";
 
 /** As on the site (src/lib/message-video.ts): mp4, mov or webm, 50 MB at most. */
 export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const TYPES: Record<string, string> = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
+
+// Loaded when a video is sent, never as the app opens (a native part that fails to load costs videos only).
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const fileSystem = () => require("expo-file-system/legacy") as typeof import("expo-file-system/legacy");
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const thumbnails = () => require("expo-video-thumbnails") as typeof import("expo-video-thumbnails");
 
 export interface PickedVideo {
   uri: string;
@@ -33,7 +38,7 @@ export async function pickVideo(source: "library" | "camera"): Promise<PickedVid
   if (asset.fileSize && asset.fileSize > MAX_VIDEO_BYTES) return { error: "video_too_large" };
   let poster: string | null = null;
   try {
-    const still = await getThumbnailAsync(asset.uri, { time: 0, quality: 0.8 });
+    const still = await thumbnails().getThumbnailAsync(asset.uri, { time: 0, quality: 0.8 });
     const longer = Math.max(still.width, still.height);
     const small = await manipulateAsync(still.uri, longer > 640 ? [{ resize: still.width >= still.height ? { width: 640 } : { height: 640 } }] : [], { compress: 0.7, format: SaveFormat.JPEG });
     poster = small.uri;
@@ -66,7 +71,8 @@ export async function sendVideo(
       if (!res.ok) return { error: res.status === 413 ? "video_too_large" : "upload_failed" };
       onProgress(1);
     } else {
-      const task = createUploadTask(start.url, video.uri, { httpMethod: "PUT", uploadType: FileSystemUploadType.BINARY_CONTENT, headers }, (p) => {
+      const fs = fileSystem();
+      const task = fs.createUploadTask(start.url, video.uri, { httpMethod: "PUT", uploadType: fs.FileSystemUploadType.BINARY_CONTENT, headers }, (p) => {
         if (p.totalBytesExpectedToSend > 0) onProgress(p.totalBytesSent / p.totalBytesExpectedToSend);
       });
       holder.current = task;
