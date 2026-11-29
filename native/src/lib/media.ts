@@ -30,16 +30,23 @@ export async function pickPicture(source: "library" | "camera", opts: { max: num
 }
 
 /** A local file as a form part: the phone's own way, or a Blob in the browser preview. */
-async function filePart(form: FormData, key: string, uri: string, name: string) {
+async function filePart(form: FormData, key: string, uri: string, name: string, type: string) {
   if (Platform.OS === "web") form.append(key, await (await fetch(uri)).blob(), name);
-  else form.append(key, { uri, name, type: "image/jpeg" } as unknown as Blob);
+  else form.append(key, { uri, name, type } as unknown as Blob);
 }
 
+/** A file to send: its local address, and (for anything but a JPEG picture) its type and name. */
+export type UploadFile = string | { uri: string; type: string; name: string } | undefined;
+
 /** Sends a form (with files) to the site's app endpoints, as the signed-in member. */
-export async function siteUpload<T>(path: string, fields: Record<string, string>, files: Record<string, string | undefined>): Promise<T & { error?: string }> {
+export async function siteUpload<T>(path: string, fields: Record<string, string>, files: Record<string, UploadFile>): Promise<T & { error?: string }> {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
-  for (const [k, uri] of Object.entries(files)) if (uri) await filePart(form, k, uri, `${k}.jpg`);
+  for (const [k, f] of Object.entries(files)) {
+    if (!f) continue;
+    if (typeof f === "string") await filePart(form, k, f, `${k}.jpg`, "image/jpeg");
+    else await filePart(form, k, f.uri, f.name, f.type);
+  }
   const { data } = await supabase().auth.getSession();
   const headers: Record<string, string> = { Accept: "application/json" };
   if (data.session) headers.Authorization = `Bearer ${data.session.access_token}`;

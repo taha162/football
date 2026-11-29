@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { Alert, RefreshControl, ScrollView, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "../src/ui/icons";
 import { useAuth } from "../src/lib/auth";
 import { dbCode, errorText } from "../src/lib/errors";
 import { formatDateTime, formatPrice, formatTime } from "../src/lib/format";
@@ -99,7 +99,7 @@ export default function Bookings() {
               <Badge label={st(`bookings.status.${b.status}`)} tone={b.status === "confirmed" ? "accent" : b.status === "requested" ? "warning" : "neutral"} />
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Ionicons name="time-outline" size={16} color={colors.muted} />
+              <Icon name="countdown" size={16} color={colors.muted} />
               <T muted>{formatDateTime(b.starts_at)} – {formatTime(b.ends_at)}{b.field ? ` · ${b.field.name}` : ""}</T>
             </View>
             <T muted>{formatPrice(b.price_total, b.currency)}</T>
@@ -122,6 +122,9 @@ export default function Bookings() {
             {reported ? <T muted>{st("bookings.reported", { reference: b.deposit_reference ?? "" })}</T> : null}
 
             <View style={{ flexDirection: "row", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
+              {(b.status === "completed" || (b.status === "confirmed" && Date.parse(b.ends_at) < Date.now())) && b.venue ? (
+                <Button label={st("bookings.review")} variant="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: "/venue-review/[id]", params: { id: b.venue!.id, booking: b.id } })} />
+              ) : null}
               {chats.get(b.id) ? <Button label="مراسلة الملعب" variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/chat/${chats.get(b.id)}`)} /> : null}
               {active ? (
                 <Button
