@@ -29,27 +29,61 @@ export async function pickPicture(source: "library" | "camera", opts: { max: num
   return { uri: main.uri, thumb: thumb?.uri };
 }
 
-/** A local file as a form part: the phone's own way, or a Blob in the browser preview. */
-async function filePart(form: FormData, key: string, uri: string, name: string, type: string) {
-  if (Platform.OS === "web") form.append(key, await (await fetch(uri)).blob(), name);
-  else form.append(key, { uri, name, type } as unknown as Blob);
-}
-
 /** A file to send: its local address, and (for anything but a JPEG picture) its type and name. */
 export type UploadFile = string | { uri: string; type: string; name: string } | undefined;
 
-/** Sends a form (with files) to the site's app endpoints, as the signed-in member. */
+const fileOf = (field: string, f: Exclude<UploadFile, undefined>) =>
+  typeof f === "string" ? { uri: f, name: `${field}.jpg`, type: "image/jpeg" } : f;
+
+/**
+ * Sends a form (with a file) to the site's app endpoints, as the signed-in member.
+ *
+ * On the phone the file goes through the system uploader (expo-file-system:
+ * NSURLSession on iPhone, OkHttp on Android), because React Native's own
+ * fetch+FormData drops the file on a release build — a picture then failed with
+ * "no internet". Only one file travels (a picture's small preview is left out on
+ * the phone); everything else rides as text fields. The browser preview keeps
+ * fetch+FormData, which works there.
+ */
 export async function siteUpload<T>(path: string, fields: Record<string, string>, files: Record<string, UploadFile>): Promise<T & { error?: string }> {
-  const form = new FormData();
-  for (const [k, v] of Object.entries(fields)) form.append(k, v);
-  for (const [k, f] of Object.entries(files)) {
-    if (!f) continue;
-    if (typeof f === "string") await filePart(form, k, f, `${k}.jpg`, "image/jpeg");
-    else await filePart(form, k, f.uri, f.name, f.type);
-  }
   const { data } = await supabase().auth.getSession();
   const headers: Record<string, string> = { Accept: "application/json" };
   if (data.session) headers.Authorization = `Bearer ${data.session.access_token}`;
+  const entries = Object.entries(files).filter(([, f]) => f) as [string, Exclude<UploadFile, undefined>][];
+
+  if (Platform.OS !== "web" && entries.length > 0) {
+    try {
+      const [field, f] = entries[0];
+      const file = fileOf(field, f);
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const FS = require("expo-file-system/legacy") as typeof import("expo-file-system/legacy");
+      const res = await FS.uploadAsync(`${SITE_URL}${path}`, file.uri, {
+        httpMethod: "POST",
+        uploadType: FS.FileSystemUploadType.MULTIPART,
+        fieldName: field,
+        mimeType: file.type,
+        parameters: fields,
+        headers,
+      });
+      if (res.status < 200 || res.status >= 500) return { error: "server" } as T & { error?: string };
+      try {
+        return JSON.parse(res.body) as T & { error?: string };
+      } catch {
+        return { error: "generic" } as T & { error?: string };
+      }
+    } catch {
+      return { error: "network" } as T & { error?: string };
+    }
+  }
+
+  // No file (or the browser preview): fetch with FormData — fine for text-only on the phone, and for files in the browser.
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  for (const [k, f] of entries) {
+    const file = fileOf(k, f);
+    if (Platform.OS === "web") form.append(k, await (await fetch(file.uri)).blob(), file.name);
+    else form.append(k, { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
+  }
   try {
     const res = await fetch(`${SITE_URL}${path}`, { method: "POST", headers, body: form });
     return (await res.json()) as T & { error?: string };
