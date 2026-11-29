@@ -62,7 +62,7 @@ export default function ReviewMatch() {
   const completed = m.status === "completed";
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <Tap onPress={() => router.back()} accessibilityRole="link">
         <T weight="bold" style={{ color: colors.accentText, fontSize: 17 }}>{m.title}</T>
       </Tap>

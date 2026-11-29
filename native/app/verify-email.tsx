@@ -30,7 +30,7 @@ export default function VerifyEmail() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
       <T weight="bold" style={{ fontSize: 20 }}>{purpose === "recovery" ? "رمز استعادة كلمة المرور" : "تأكيد بريدك"}</T>
       <T muted>أرسلنا رمزاً إلى {email}. اكتبه هنا. إن لم تجده، تفقّد مجلد الرسائل غير المرغوب فيها.</T>
       {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}

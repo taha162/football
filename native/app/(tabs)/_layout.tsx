@@ -23,7 +23,10 @@ export default function TabsLayout() {
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   if (!session) return <Redirect href="/sign-in" />;
   if (needsSecondStep) return <Redirect href="/second-step" />;
-  if (Platform.OS === "web") return <PreviewTabs messages={unread.messages} />;
+  // iPhone gets the real Liquid Glass native bar. Android's native bar (expo-router's
+  // unstable-native-tabs) closed the app on entering it, so Android — and the browser
+  // preview — use the app's own floating glass bar (GlassTabs) instead.
+  if (Platform.OS !== "ios") return <GlassTabs messages={unread.messages} />;
   return (
     <NativeTabs
       tintColor={colors.scheme === "dark" ? colors.accent : colors.pitchDeep}
@@ -68,11 +71,11 @@ const WEB_TABS: { name: string; title: string; icon: IconName }[] = [
 ];
 
 /**
- * The browser preview of the screens only (the phones use their own bar
- * above): a floating glass bar in the same places, so the pages can be
- * checked right to left.
+ * The app's own floating glass bottom bar (Android and the browser preview;
+ * iPhone uses its Liquid Glass native bar above). Pure JS — no native tab
+ * component — so it is stable on every Android phone.
  */
-function PreviewTabs({ messages }: { messages: number }) {
+function GlassTabs({ messages }: { messages: number }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();

@@ -35,7 +35,7 @@ export default function NewGroup() {
     );
   }
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <T muted>{st("groups.newDescription")}</T>
       {error ? <Notice tone="danger">{error}</Notice> : null}
       <FormRow label={st("groups.nameLabel")}>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Dimensions, Modal, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Dimensions, Keyboard, Modal, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
@@ -65,9 +65,24 @@ export function Select<V extends string>({
  * it down or tap outside to close. `close` (given to children) closes it the
  * same way, animated.
  */
+/** The keyboard's height now (0 when hidden), so a sheet with a field can sit above it. */
+function useKeyboardHeight(): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (e) => setHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return height;
+}
+
 export function BottomSheet({ title, onClose, action, header, children }: { title: string; onClose: () => void; action?: { label: string; onPress?: () => void }; header?: ReactNode; children: (close: () => void) => ReactNode }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
   const y = useSharedValue(HEIGHT);
   const shade = useSharedValue(0);
 
@@ -109,7 +124,8 @@ export function BottomSheet({ title, onClose, action, header, children }: { titl
         <Animated.View
           accessibilityViewIsModal
           style={[
-            { position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: HEIGHT * 0.86, backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingBottom: insets.bottom + 12, shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 30, elevation: 24 },
+            // Rises above the keyboard when a field in the sheet is being typed in.
+            { position: "absolute", left: 0, right: 0, bottom: keyboard, maxHeight: HEIGHT * 0.86 - keyboard, backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingBottom: keyboard ? 12 : insets.bottom + 12, shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 30, elevation: 24 },
             sheetStyle,
           ]}
         >

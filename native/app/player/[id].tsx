@@ -147,7 +147,7 @@ export default function PlayerScreen() {
             : { label: "صديقك", icon: "check", on: true, onPress: () => Alert.alert("إزالة الصديق؟", "", [{ text: "تراجع", style: "cancel" }, { text: "إزالة", style: "destructive", onPress: () => void run(() => friendAction("remove", { id: player.id }), "أُزيل من أصدقائك.") }]) };
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
       {/* The player card. */}
       <LinearGradient colors={["#06120b", "#0f3a1f"]} style={{ paddingTop: 20, paddingBottom: 26, paddingHorizontal: 20, alignItems: "center", gap: 6, borderBottomLeftRadius: 34, borderBottomRightRadius: 34 }}>
         <View style={{ position: "absolute", top: 30, width: 240, height: 240, borderRadius: 120, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.06)" }} />

@@ -25,7 +25,7 @@ export default function NewPassword() {
     router.replace("/(tabs)");
   };
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
       <T muted>اختر كلمة مرور جديدة لحسابك.</T>
       {error ? <Notice tone="danger">{error}</Notice> : null}
       <Field label="كلمة المرور الجديدة" secureTextEntry autoComplete="new-password" value={password} onChangeText={setPassword} hint="8 أحرف على الأقل." />

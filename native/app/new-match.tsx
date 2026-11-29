@@ -23,7 +23,7 @@ export default function NewMatch() {
   const initial = { ...emptyMatch(profile?.city_id ?? ""), ...(team ? { matchType: "team_needs_players" as const, teamId: team } : {}), organizerPosition: profile?.positions?.[0] ?? "" };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <T muted>{st("matchForm.createDescription")}</T>
       <MatchForm
         userId={session?.user.id ?? ""}

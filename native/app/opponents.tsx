@@ -138,7 +138,7 @@ export default function Opponents() {
   const counts = { open: open.length, incoming: incoming.filter((c) => c.status === "pending").length, outgoing: outgoing.length, mine: mine.length };
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 60 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accentText} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 60 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accentText} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
       <T muted>{st("opponents.description")}</T>
       {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
       {teams.length === 0 ? (
@@ -327,7 +327,7 @@ function ChallengeSheet({ teams, preferred, venues, request, target, onClose, on
   return (
     <BottomSheet title={target ? st("opponents.directChallenge", { name: target.name }) : `${st("opponents.challenge")} · ${request?.team?.name ?? ""}`} onClose={onClose}>
       {(close) => (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, gap: 14, paddingBottom: 10 }} keyboardShouldPersistTaps="handled">
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, gap: 14, paddingBottom: 10 }} keyboardShouldPersistTaps="handled">
           <FormRow label={st("opponents.yourTeam")}>
             <Choice options={teams.map((t) => ({ value: t.id, label: t.name }))} value={team} onChange={(v) => setTeam(v as string)} />
           </FormRow>

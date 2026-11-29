@@ -18,7 +18,7 @@ export default function NewTournament() {
   const [error, setError] = useState<string | null>(null);
   const days = comingDays(30);
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <T muted>{st("tournamentForm.createDescription")}</T>
       <TournamentForm
         initial={{

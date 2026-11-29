@@ -90,7 +90,7 @@ export default function ManageVenue() {
   const depositMissing = v.booking_mode === "platform" && data.deposit > 0 && !v.deposit_instructions?.trim();
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, gap: 18, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, gap: 18, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Tag text={data.role ? st(`venueDashboard.role.${data.role}`) : st("venueDashboard.role.platform")} tone={colors.accentText} />
         <View style={{ flex: 1 }} />

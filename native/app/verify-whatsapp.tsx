@@ -60,7 +60,7 @@ export default function VerifyWhatsapp() {
 
   if (!ticket) return <Loading />;
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ padding: 20, gap: 16 }}>
       {problem ? (
         <>
           <Notice tone="danger">{problem}</Notice>

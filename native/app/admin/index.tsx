@@ -52,7 +52,7 @@ export default function Admin() {
     if (next) setSection(next);
   };
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
         <T weight="bold" style={{ color: colors.accentText, fontSize: 12, letterSpacing: 1.5 }}>{st("admin.title")}</T>
         <T muted style={{ fontSize: 12 }}>{isAdmin ? st("admin.roleAdmin") : st("admin.roleModerator")}</T>

@@ -27,7 +27,7 @@ export default function Forgot() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
       <View style={{ flexDirection: "row", backgroundColor: colors.surface2, borderRadius: 16, padding: 5, gap: 6 }}>
         {(["phone", "email"] as const).map((m) => (
           <Pressable key={m} onPress={() => setMethod(m)} accessibilityRole="radio" accessibilityState={{ checked: method === m }} style={{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: method === m ? colors.surface : "transparent" }}>

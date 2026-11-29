@@ -88,7 +88,7 @@ export default function TournamentScreen() {
   };
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 48 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accentText} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 48 }} refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accentText} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
       <LinearGradient colors={["#2b1d05", "#5c3d07"]} style={{ padding: 22, alignItems: "center", gap: 8, borderBottomLeftRadius: 34, borderBottomRightRadius: 34 }}>
         <Rise>
           <View style={{ width: 92, height: 92, borderRadius: 46, backgroundColor: "rgba(255,206,84,0.16)", alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "rgba(255,206,84,0.4)" }}>

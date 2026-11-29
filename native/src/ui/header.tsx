@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Glass } from "./glass";
 import { Icon, type IconName } from "./icons";
@@ -43,10 +43,11 @@ export function GlassButton({ icon, label, onPress, count, tone }: { icon: IconN
 }
 
 /**
- * Room to leave at the end of a tab's page: iPhone's glass bar and the
- * preview's float over the page; Android's bar sits below it.
+ * Room to leave at the end of a tab's page: the bar floats over the page on
+ * every platform now (iPhone's Liquid Glass, the app's glass bar on Android
+ * and the preview), so each page leaves room for it below its content.
  */
 export function useTabBarSpace(): number {
   const insets = useSafeAreaInsets();
-  return Platform.OS === "android" ? 28 : insets.bottom + 96;
+  return insets.bottom + 96;
 }

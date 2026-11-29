@@ -58,7 +58,7 @@ export default function DeleteAccount() {
   const fieldErr = (name: string) => (fieldError?.name === name ? fieldText(fieldError.error) : null);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ padding: 16, gap: 14 }} keyboardShouldPersistTaps="handled">
       <Card>
         <T weight="bold">يُحذف حسابك نهائياً، ولا يمكن استرجاعه.</T>
         <T muted>

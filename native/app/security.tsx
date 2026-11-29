@@ -53,7 +53,7 @@ export default function Security() {
 
   if (on === null) return <View style={{ flex: 1, backgroundColor: colors.bg, padding: 20 }}><Skeleton height={200} radius={22} /></View>;
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
       <Section title={st("settings.secondFactor")}>
         <Panel>

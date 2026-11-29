@@ -92,7 +92,7 @@ export default function Settings() {
 
   if (!muted) return <Loading />;
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ padding: 16, gap: 14 }} keyboardShouldPersistTaps="handled">
       {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
 
       <T weight="bold" style={{ fontSize: 17 }}>{st("settings.account")}</T>

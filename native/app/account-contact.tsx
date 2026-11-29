@@ -71,7 +71,7 @@ export default function AccountContact() {
 
   const email = kind !== "phone";
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
       {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
       {step === "start" ? (
         <Rise style={{ gap: 14 }}>

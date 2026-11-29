@@ -85,7 +85,7 @@ export default function ManageTournament() {
   };
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, gap: 24, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, gap: 24, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
       <SmallButton icon="trophy" label={st("tournamentManage.viewPublic")} onPress={() => router.push(`/tournament/${t.id}`)} />
 

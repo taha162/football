@@ -101,7 +101,7 @@ export default function GroupInfo() {
   };
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, gap: 22, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, gap: 22, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <View style={{ alignItems: "center", gap: 10 }}>
         <View style={{ width: 110, height: 110, borderRadius: 55, backgroundColor: colors.surface3, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
           {photo ? <Image source={photo} style={{ width: 110, height: 110 }} contentFit="cover" /> : <Icon name="players" size={52} color={colors.muted} weight="duotone" />}

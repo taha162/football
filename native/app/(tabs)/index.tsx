@@ -76,7 +76,7 @@ export default function Home() {
   const firstName = (profile?.display_name ?? "").split(/\s+/)[0];
 
   return (
-    <ScrollView
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive"
       contentContainerStyle={{ paddingTop: insets.top + 6, paddingBottom: tabSpace, gap: 26 }}
       refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accentText} onRefresh={async () => { setRefreshing(true); await load(); await refreshUnread(); setRefreshing(false); }} />}
     >
