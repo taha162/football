@@ -18,7 +18,8 @@ import { st } from "../../src/lib/texts";
 import { Menu, PromptSheet, type MenuItem } from "../../src/ui/menu";
 import { haptic, Tap } from "../../src/ui/motion";
 import { ReportSheet } from "../../src/ui/report";
-import { supabase } from "../../src/lib/supabase";
+import { CallButton } from "../../src/ui/call-screen";
+import { publicUrl, supabase } from "../../src/lib/supabase";
 import { Loading, Notice, T } from "../../src/ui/kit";
 import { fonts, useColors } from "../../src/ui/theme";
 
@@ -128,6 +129,15 @@ export default function Chat() {
       const list = await signFiles((data ?? []) as Message[]);
       const kind = (conv as { kind?: string } | null)?.kind;
       setGroup(kind !== "direct");
+      // A direct conversation: a voice call with the other member from its header (as on the site).
+      if (kind === "direct" && me && !(conv as { is_locked?: boolean } | null)?.is_locked) {
+        const { data: other } = await db.from("conversation_members").select("user_id, profile:profiles(display_name, avatar_path)").eq("conversation_id", id).neq("user_id", me).maybeSingle();
+        const o = other as unknown as { user_id: string; profile: { display_name: string; avatar_path: string | null } | null } | null;
+        if (alive && o) {
+          const peer = { id: o.user_id, name: o.profile?.display_name ?? "", avatarUrl: publicUrl("avatars", o.profile?.avatar_path) };
+          navigation.setOptions({ headerRight: () => <CallButton conversationId={id} peer={peer} /> });
+        }
+      }
       // A group's information (members, name, photo) from its header.
       if (kind === "group") {
         navigation.setOptions({

@@ -310,4 +310,18 @@ test.describe("Native app: venues and admin", () => {
     expect(await admin("select role from public.user_roles where user_id = $1", [target.id])).toEqual([{ role: "moderator" }]);
     expect((await (await request.post("/api/app/admin", { headers, data: { op: "delete_member", user_id: target.id, confirm: "no" } })).json()).field).toEqual({ name: "confirm", error: "delete_word" });
   });
+
+  test("a call's connection servers: TURN only for someone on that call", async ({ request }) => {
+    const [caller, callee, stranger] = [await createAuthUser("Caller"), await createAuthUser("Callee"), await createAuthUser("Listener")];
+    const conv = await rpc<string>(caller.id, "start_direct_conversation", { p_user_id: callee.id });
+    const call = await rpc<string>(caller.id, "start_call", { p_conversation_id: conv });
+    expect((await request.post("/api/app/call-ice", { data: { call_id: call } })).status()).toBe(401);
+    const mine = await (await request.post("/api/app/call-ice", { headers: await as(request, callee.email), data: { call_id: call } })).json();
+    expect(Array.isArray(mine.servers) && mine.servers.length > 0).toBe(true);
+    const theirs = await (await request.post("/api/app/call-ice", { headers: await as(request, stranger.email), data: { call_id: call } })).json();
+    // Someone not on the call gets the free STUN servers alone, never relay credentials.
+    expect(JSON.stringify(theirs.servers)).not.toContain("credential");
+    expect(theirs.servers.every((s: { urls: string | string[] }) => [s.urls].flat().every((u) => u.startsWith("stun:")))).toBe(true);
+  });
 });
+

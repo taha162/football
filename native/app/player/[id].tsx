@@ -8,6 +8,7 @@ import { dbCode, errorText } from "../../src/lib/errors";
 import { formatDay } from "../../src/lib/format";
 import { directConversation, friendAction, type Relation } from "../../src/lib/people";
 import { publicUrl, supabase } from "../../src/lib/supabase";
+import { useCall } from "../../src/lib/calls";
 import { st } from "../../src/lib/texts";
 import { Icon, type IconName } from "../../src/ui/icons";
 import { Avatar, Notice, T } from "../../src/ui/kit";
@@ -51,6 +52,7 @@ export default function PlayerScreen() {
   const [teams, setTeams] = useState<{ role: string; team: { id: string; name: string; is_archived: boolean } | null }[]>([]);
   const [history, setHistory] = useState<{ match: { id: string; title: string; starts_at: string } | null }[]>([]);
   const [busy, setBusy] = useState(false);
+  const call = useCall();
   const [message, setMessage] = useState<{ tone: "danger" | "success"; text: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -174,6 +176,7 @@ export default function PlayerScreen() {
           <View style={{ flexDirection: "row", gap: 10 }}>
             {friend ? <Action icon={friend.icon} label={friend.label} primary={!friend.on && relation !== "requested"} onPress={friend.onPress} busy={busy} /> : null}
             <Action icon="message" label={st("player.message")} onPress={() => void openChat()} busy={busy} />
+            <Action icon="call" label={st("calls.call")} onPress={() => void call.engine.start(null, { id: player.id, name: player.display_name, avatarUrl: publicUrl("avatars", player.avatar_path) })} />
           </View>
         ) : null}
         {player.bio ? <T muted style={{ fontSize: 15 }}>{player.bio}</T> : null}

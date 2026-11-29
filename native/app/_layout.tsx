@@ -11,6 +11,8 @@ import { BarlowCondensed_600SemiBold, BarlowCondensed_700Bold } from "@expo-goog
 import { loadConfig } from "../src/lib/config";
 import { initSupabase } from "../src/lib/supabase";
 import { AuthProvider } from "../src/lib/auth";
+import { CallProvider } from "../src/lib/calls";
+import { CallScreen } from "../src/ui/call-screen";
 import { screenFor } from "../src/lib/push";
 import { Button, Empty, T } from "../src/ui/kit";
 import { fonts, ThemeProvider, useColors } from "../src/ui/theme";
@@ -76,8 +78,11 @@ function Root() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <AuthProvider>
-          <StatusBar style={colors.scheme === "dark" ? "light" : "dark"} />
-          <Routes />
+          <CallProvider>
+            <StatusBar style={colors.scheme === "dark" ? "light" : "dark"} />
+            <Routes />
+            <CallScreen />
+          </CallProvider>
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
