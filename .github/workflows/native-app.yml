@@ -111,3 +111,46 @@ jobs:
           name: al-malab-native-aab
           path: native/android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 30
+
+  # The APK above, opened on an Android emulator: it must still be running after
+  # half a minute. The phone's log (crashes, JavaScript errors) is kept on the
+  # run as «al-malab-android-launch-log», whatever happens.
+  launch:
+    name: Opens on Android
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: al-malab-native-apk
+          path: apk
+      - name: Hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Open the app and watch it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            adb install -r apk/app-release.apk
+            adb logcat -c
+            adb shell monkey -p com.almalab.app -c android.intent.category.LAUNCHER 1
+            sleep 30
+            adb logcat -d -v time > launch.log || true
+            adb shell pidof com.almalab.app > pid.txt || true
+            grep -E "FATAL EXCEPTION|AndroidRuntime|ReactNativeJS|E/ReactNative|libc  |DEBUG   :|Unhandled|JavascriptException" launch.log | head -n 200 || true
+            test -s pid.txt || { echo "::error::The app is not running 30 seconds after opening (see the log above and the launch-log artifact)."; exit 1; }
+            ! grep -q "FATAL EXCEPTION" launch.log || { echo "::error::The app crashed after opening."; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: al-malab-android-launch-log
+          path: launch.log
+          retention-days: 14
