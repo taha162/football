@@ -9,8 +9,9 @@
 #   notifications. Without it the app builds and works without them.
 #
 # The native project is generated here from app.config.ts (expo prebuild), so
-# it is never stored in the repository. The iPhone app is built with Expo's
-# cloud (EAS) or Xcode on a Mac (native/README.md).
+# it is never stored in the repository. The iPhone app: native-ios.yml (an
+# unsigned .ipa each person signs), or Expo's cloud (EAS) with an Apple
+# Developer account (native/README.md).
 name: Native app
 
 on:

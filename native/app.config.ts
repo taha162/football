@@ -9,8 +9,12 @@ import type { ExpoConfig } from "expo/config";
  * - APP_SITE_URL: another site (a preview) for a test build.
  * - google-services.json (Firebase, Android notifications): added by the build
  *   when saved as a secret; without it the app works without notifications.
+ * - IOS_SIDELOAD=1: an unsigned iPhone build (.ipa) that each person signs
+ *   with their own Apple ID (Sideloadly, AltStore). Such a signature can't
+ *   carry notifications, so the build leaves them out.
  */
 const googleServices = existsSync("./google-services.json");
+const sideload = process.env.IOS_SIDELOAD === "1";
 
 const config: ExpoConfig = {
   name: "الملعب",
@@ -37,7 +41,7 @@ const config: ExpoConfig = {
       // A voice call goes on while the screen is locked or another app is open.
       UIBackgroundModes: ["audio"],
     },
-    entitlements: { "aps-environment": "production" },
+    entitlements: sideload ? {} : { "aps-environment": "production" },
   },
   android: {
     package: process.env.APP_ID || "com.almalab.app",
@@ -61,7 +65,8 @@ const config: ExpoConfig = {
     "expo-image",
     "expo-web-browser",
     "expo-localization",
-    ["expo-notifications", { color: "#baff1b" }],
+    // A self-signed iPhone build has no notifications entitlement (it couldn't be signed with one).
+    ["expo-notifications", { color: "#baff1b", enableRemoteNotifications: !sideload }],
     // Asked for at the moment of use only (a picture to send, or the member's own).
     ["expo-image-picker", { photosPermission: "لاختيار صورة من هاتفك لإرسالها أو لصورتك الشخصية.", cameraPermission: "لالتقاط صورة ترسلها في المحادثة، أو لصورتك الشخصية.", microphonePermission: false }],
     ["expo-location", { locationWhenInUsePermission: "لإرسال موقعك في المحادثة حين تختار ذلك." }],
@@ -79,6 +84,8 @@ const config: ExpoConfig = {
     forcesRTL: true,
     // Notifications on Android need google-services.json in the build.
     androidPush: googleServices,
+    // A self-signed iPhone build can't receive notifications: it doesn't ask for them.
+    iosPush: !sideload,
   },
 };
 

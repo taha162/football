@@ -5,6 +5,8 @@ import Constants from "expo-constants";
 export const SITE_URL: string = (Constants.expoConfig?.extra?.siteUrl as string | undefined) ?? "https://al-malab.vercel.app";
 /** Built with Firebase (Android notifications)? Without it, asking for a token would fail. */
 export const ANDROID_PUSH: boolean = Boolean(Constants.expoConfig?.extra?.androidPush);
+/** False in a self-signed iPhone build (IOS_SIDELOAD): such a signature can't receive notifications. */
+export const IOS_PUSH: boolean = Constants.expoConfig?.extra?.iosPush !== false;
 
 export interface RemoteConfig {
   supabaseUrl: string;
