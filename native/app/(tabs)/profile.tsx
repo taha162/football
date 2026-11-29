@@ -119,7 +119,7 @@ export default function Profile() {
   ];
 
   return (
-    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: tabSpace, paddingHorizontal: 20, gap: 22 }}>
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentInsetAdjustmentBehavior="never" style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: tabSpace, paddingHorizontal: 20, gap: 22 }}>
       {/* The player card. */}
       <Rise>
         <View style={{ borderRadius: 30, overflow: "hidden" }}>
