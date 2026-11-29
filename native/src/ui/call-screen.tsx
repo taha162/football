@@ -22,6 +22,8 @@ function useElapsed(since: number | null) {
 }
 
 function statusOf(v: CallView, elapsed: number): string {
+  // The synced text points to «the browser»; on the phone the microphone is enabled in the phone's settings.
+  if (v.phase === "ended" && v.note === "micDenied") return "لم يُسمح باستخدام الميكروفون. فعّله من إعدادات هاتفك ثم أعد الاتصال.";
   if (v.phase === "ended") return v.note ? `${st(`calls.note.${v.note}`)}${v.durationAtEnd ? ` · ${clockOf(v.durationAtEnd)}` : ""}` : st("calls.note.ended");
   if (v.phase === "incoming") return st("calls.incoming");
   if (v.phase === "outgoing") return v.ringing ? st("calls.ringing") : st("calls.calling");

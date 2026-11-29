@@ -68,7 +68,7 @@ const config: ExpoConfig = {
     // A self-signed iPhone build has no notifications entitlement (it couldn't be signed with one).
     ["expo-notifications", { color: "#baff1b", enableRemoteNotifications: !sideload }],
     // Asked for at the moment of use only (a picture to send, or the member's own).
-    ["expo-image-picker", { photosPermission: "لاختيار صورة من هاتفك لإرسالها أو لصورتك الشخصية.", cameraPermission: "لالتقاط صورة ترسلها في المحادثة، أو لصورتك الشخصية.", microphonePermission: false }],
+    ["expo-image-picker", { photosPermission: "لاختيار صورة من هاتفك لإرسالها أو لصورتك الشخصية.", cameraPermission: "لالتقاط صورة ترسلها في المحادثة، أو لصورتك الشخصية." }],
     ["expo-location", { locationWhenInUsePermission: "لإرسال موقعك في المحادثة حين تختار ذلك." }],
     // Voice notes: recorded in a conversation (the microphone is asked for then) and played.
     ["expo-audio", { microphonePermission: "لتسجيل الرسائل الصوتية في المحادثات.", recordAudioAndroid: true }],

@@ -247,7 +247,7 @@ export default function Chat() {
   const startRecording = async () => {
     setError(null);
     const { granted } = await requestRecordingPermissionsAsync();
-    if (!granted) return setError(st("messages.micDenied"));
+    if (!granted) return setError("لم يُسمح باستخدام الميكروفون. فعّله من إعدادات هاتفك (الإعدادات ← الملعب ← الميكروفون) ثم حاول مجدداً.");
     try {
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
