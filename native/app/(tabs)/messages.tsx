@@ -181,7 +181,7 @@ export default function Messages() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <FlatList
+      <FlatList contentInsetAdjustmentBehavior="never"
         data={shown}
         keyExtractor={(r) => r.conversation_id}
         ListHeaderComponent={header}

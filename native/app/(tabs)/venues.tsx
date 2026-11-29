@@ -109,7 +109,7 @@ export default function Venues() {
   );
 
   return (
-    <FlatList
+    <FlatList contentInsetAdjustmentBehavior="never"
       style={{ backgroundColor: colors.bg }}
       data={items ?? []}
       keyExtractor={(v) => v.id}

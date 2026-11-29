@@ -170,7 +170,7 @@ export default function Matches() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <FlatList
+      <FlatList contentInsetAdjustmentBehavior="never"
         data={items ?? []}
         keyExtractor={(m) => m.id}
         ListHeaderComponent={header}

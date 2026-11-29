@@ -121,7 +121,7 @@ export function Scoreboard({ match, faces, kicker, onPress }: { match: MatchCard
   const seats = Math.max(0, match.total_players - match.reserved_spots);
   return (
     <Tap onPress={onPress} depth={0.98} feedback="press" accessibilityRole="button" accessibilityLabel={`${kicker}: ${match.title}، ${formatDay(match.starts_at)} ${formatTime(match.starts_at)}`}>
-      <View style={{ borderRadius: 30, overflow: "hidden", shadowColor: "#0b2415", shadowOpacity: 0.35, shadowRadius: 24, shadowOffset: { width: 0, height: 14 }, elevation: 10 }}>
+      <View style={{ borderRadius: 30, overflow: "hidden", backgroundColor: "#06120b", shadowColor: "#0b2415", shadowOpacity: 0.35, shadowRadius: 24, shadowOffset: { width: 0, height: 14 }, elevation: 10 }}>
         <LinearGradient colors={NIGHT} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ padding: 20, gap: 16 }}>
           <Lines />
           <Floodlights />
