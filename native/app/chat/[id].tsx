@@ -1,17 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, TextInput, View } from "react-native";
-import { useLocalSearchParams, useNavigation } from "expo-router";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { Image } from "expo-image";
-import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
-import { useVideoPlayer, VideoView } from "expo-video";
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from "expo-audio";
+import * as Clipboard from "expo-clipboard";
 import * as Location from "expo-location";
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "../../src/ui/icons";
+import { Video, Voice } from "../../src/ui/media-player";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../src/lib/auth";
 import { dbCode, errorText } from "../../src/lib/errors";
 import { formatDay, formatTime } from "../../src/lib/format";
-import { pickPicture, siteUpload } from "../../src/lib/media";
-import { supabase } from "../../src/lib/supabase";
+import { pickPicture, siteUpload, type UploadFile } from "../../src/lib/media";
+import { pickVideo, sendVideo } from "../../src/lib/video";
+import type { UploadTask } from "expo-file-system/legacy";
+import { st } from "../../src/lib/texts";
+import { Menu, PromptSheet, type MenuItem } from "../../src/ui/menu";
+import { haptic, Tap } from "../../src/ui/motion";
+import { ReportSheet } from "../../src/ui/report";
+import { CallButton } from "../../src/ui/call-screen";
+import { publicUrl, supabase } from "../../src/lib/supabase";
 import { Loading, Notice, T } from "../../src/ui/kit";
 import { fonts, useColors } from "../../src/ui/theme";
 
@@ -80,6 +88,7 @@ export default function Chat() {
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
   const { session } = useAuth();
   const navigation = useNavigation();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const me = session?.user.id;
   const [messages, setMessages] = useState<Message[] | null>(null);
@@ -118,7 +127,27 @@ export default function Chat() {
       const { data } = await q;
       if (!alive) return;
       const list = await signFiles((data ?? []) as Message[]);
-      setGroup((conv as { kind?: string } | null)?.kind !== "direct");
+      const kind = (conv as { kind?: string } | null)?.kind;
+      setGroup(kind !== "direct");
+      // A direct conversation: a voice call with the other member from its header (as on the site).
+      if (kind === "direct" && me && !(conv as { is_locked?: boolean } | null)?.is_locked) {
+        const { data: other } = await db.from("conversation_members").select("user_id, profile:profiles(display_name, avatar_path)").eq("conversation_id", id).neq("user_id", me).maybeSingle();
+        const o = other as unknown as { user_id: string; profile: { display_name: string; avatar_path: string | null } | null } | null;
+        if (alive && o) {
+          const peer = { id: o.user_id, name: o.profile?.display_name ?? "", avatarUrl: publicUrl("avatars", o.profile?.avatar_path) };
+          navigation.setOptions({ headerRight: () => <CallButton conversationId={id} peer={peer} /> });
+        }
+      }
+      // A group's information (members, name, photo) from its header.
+      if (kind === "group") {
+        navigation.setOptions({
+          headerRight: () => (
+            <Tap onPress={() => router.push(`/group/${id}`)} accessibilityRole="button" accessibilityLabel={st("messages.groupInfo")} hitSlop={8}>
+              <Icon name="info" size={24} color={colors.ink} />
+            </Tap>
+          ),
+        });
+      }
       setLocked(Boolean((conv as { is_locked?: boolean } | null)?.is_locked));
       setMessages(list);
       void learnNames(list);
@@ -166,7 +195,7 @@ export default function Chat() {
   };
 
   // A picture or a location goes through the site (/api/app/message), which checks and stores the file as it does for the site.
-  const sendAttachment = async (fields: Record<string, string>, files: Record<string, string | undefined> = {}) => {
+  const sendAttachment = async (fields: Record<string, string>, files: Record<string, UploadFile> = {}) => {
     setSending(true);
     setError(null);
     const res = await siteUpload<{ id?: number }>("/api/app/message", { conversation_id: id, ...fields }, files);
@@ -176,6 +205,28 @@ export default function Chat() {
   const sendPicture = async (source: "library" | "camera") => {
     const picked = await pickPicture(source, { max: 1600, thumb: 480 });
     if (picked) await sendAttachment({}, { image: picked.uri, image_thumb: picked.thumb });
+  };
+  // A video: a one-time link from the site, the file straight to storage (with its progress), then the message (as on the site).
+  const [videoProgress, setVideoProgress] = useState<number | null>(null);
+  const upload = useRef<UploadTask | null>(null);
+  const sendVideoFrom = async (source: "library" | "camera") => {
+    setError(null);
+    const picked = await pickVideo(source);
+    if (!picked) return;
+    if ("error" in picked) return setError(errorText(picked.error));
+    setSending(true);
+    setVideoProgress(0);
+    const body = text.trim();
+    const res = await sendVideo(id, picked, body, setVideoProgress, upload);
+    setSending(false);
+    setVideoProgress(null);
+    if (res.error) return setError(errorText(res.error));
+    haptic.success();
+    if (body) setText("");
+  };
+  const cancelVideo = () => {
+    void upload.current?.cancelAsync();
+    upload.current = null;
   };
   const sendLocation = async () => {
     const { granted } = await Location.requestForegroundPermissionsAsync();
@@ -189,13 +240,78 @@ export default function Chat() {
       setError("تعذّر تحديد موقعك الآن. حاول مرة أخرى.");
     }
   };
-  const attach = () =>
-    Alert.alert("إرسال", undefined, [
-      { text: "صورة من المعرض", onPress: () => void sendPicture("library") },
-      { text: "التقاط صورة", onPress: () => void sendPicture("camera") },
-      { text: "موقعي الحالي", onPress: () => void sendLocation() },
-      { text: "إلغاء", style: "cancel" },
-    ]);
+  // A voice note: tap the microphone, then send or throw it away; two minutes at most (as on the site).
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recState = useAudioRecorderState(recorder, 250);
+  const [recording, setRecording] = useState(false);
+  const startRecording = async () => {
+    setError(null);
+    const { granted } = await requestRecordingPermissionsAsync();
+    if (!granted) return setError(st("messages.micDenied"));
+    try {
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      haptic.press();
+      setRecording(true);
+    } catch {
+      setError(st("messages.recordFailed"));
+    }
+  };
+  const stopRecording = async (send: boolean) => {
+    const seconds = Math.max(1, Math.round((recState.durationMillis ?? 0) / 1000));
+    try {
+      await recorder.stop();
+    } catch {
+      /* already stopped */
+    }
+    setRecording(false);
+    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
+    if (!send || !recorder.uri) return;
+    await sendAttachment({ voice_seconds: String(seconds) }, { voice: { uri: recorder.uri, type: "audio/mp4", name: "voice.m4a" } });
+  };
+  useEffect(() => {
+    if (recording && (recState.durationMillis ?? 0) >= 120_000) {
+      setError(st("messages.recordLimit"));
+      void stopRecording(true);
+    }
+  });
+
+  // A long press on a message: copy, edit or delete your own, report someone else's.
+  const [menuFor, setMenuFor] = useState<Message | null>(null);
+  const [editing, setEditing] = useState<Message | null>(null);
+  const [reporting, setReporting] = useState<Message | null>(null);
+  const [attachMenu, setAttachMenu] = useState(false);
+  const messageItems = (m: Message): MenuItem[] => {
+    const mine = m.sender_id === me;
+    const plain = !m.image_path && !m.voice_path && !m.video_path && m.location_lat == null && !m.call_outcome;
+    return [
+      ...(m.body ? [{ icon: "copy" as const, label: "نسخ النص", onPress: () => void Clipboard.setStringAsync(m.body) }] : []),
+      ...(mine && plain && m.body ? [{ icon: "doc" as const, label: st("messages.edit"), onPress: () => setEditing(m) }] : []),
+      ...(mine
+        ? [
+            {
+              icon: "trash" as const,
+              label: st("messages.delete"),
+              tone: "danger" as const,
+              onPress: () =>
+                Alert.alert(st("messages.deleteTitle"), st("messages.deleteBody"), [
+                  { text: st("messages.cancel"), style: "cancel" },
+                  {
+                    text: st("messages.delete"),
+                    style: "destructive",
+                    onPress: async () => {
+                      const { error: e } = await supabase().rpc("delete_message", { p_message_id: m.id });
+                      if (e) return setError(errorText(dbCode(e)));
+                      setMessages((prev) => prev?.map((x) => (x.id === m.id ? { ...x, deleted_at: new Date().toISOString() } : x)) ?? prev);
+                    },
+                  },
+                ]),
+            },
+          ]
+        : [{ icon: "flag" as const, label: st("report.open"), tone: "danger" as const, onPress: () => setReporting(m) }]),
+    ];
+  };
 
   if (!messages) return <Loading />;
   return (
@@ -215,12 +331,27 @@ export default function Chat() {
                   <T muted style={{ fontSize: 12 }}>{formatDay(item.created_at)}</T>
                 </View>
               ) : null}
-              <Bubble message={item} mine={item.sender_id === me} name={group && item.sender_id !== me ? names[item.sender_id ?? ""] : undefined} />
+              <Bubble message={item} mine={item.sender_id === me} name={group && item.sender_id !== me ? names[item.sender_id ?? ""] : undefined} onLongPress={() => { if (!item.deleted_at) { haptic.press(); setMenuFor(item); } }} />
             </View>
           );
         }}
         ListEmptyComponent={<T muted style={{ textAlign: "center", padding: 24, transform: [{ scaleY: -1 }] }}>لا رسائل بعد. ابدأ المحادثة.</T>}
       />
+      {videoProgress != null ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 8 }} accessibilityLiveRegion="polite">
+          <View style={{ flex: 1, gap: 4 }}>
+            <T weight="semibold" style={{ fontSize: 13 }}>{st("messages.uploadingVideo")} · {st("messages.uploadPercent", { percent: Math.round(videoProgress * 100) })}</T>
+            <View style={{ height: 5, borderRadius: 3, backgroundColor: colors.line, overflow: "hidden" }}>
+              <View style={{ width: `${Math.round(videoProgress * 100)}%`, height: 5, backgroundColor: colors.accentText }} />
+            </View>
+          </View>
+          {Platform.OS !== "web" ? (
+            <Tap onPress={cancelVideo} accessibilityRole="button" accessibilityLabel={st("messages.removeVideo")} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: `${colors.danger}18`, alignItems: "center", justifyContent: "center" }}>
+              <Icon name="close" size={18} color={colors.danger} />
+            </Tap>
+          ) : null}
+        </View>
+      ) : null}
       {error ? (
         <View style={{ paddingHorizontal: 12 }}>
           <Notice tone="danger">{error}</Notice>
@@ -232,15 +363,31 @@ export default function Chat() {
         </View>
       ) : (
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 8, paddingBottom: 8 + insets.bottom, backgroundColor: colors.surface, borderTopColor: colors.line, borderTopWidth: 1 }}>
-          <Pressable
-            onPress={attach}
+          {recording ? (
+            <>
+              <Tap onPress={() => void stopRecording(false)} accessibilityRole="button" accessibilityLabel={st("messages.discardRecording")} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: `${colors.danger}18`, alignItems: "center", justifyContent: "center" }}>
+                <Icon name="trash" size={22} color={colors.danger} />
+              </Tap>
+              <View style={{ flex: 1, minHeight: 44, borderRadius: 22, backgroundColor: colors.surface2, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16 }} accessibilityLiveRegion="polite">
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger }} />
+                <T weight="bold">{st("messages.recording")}</T>
+                <T style={{ fontFamily: fonts.score, fontSize: 18, marginStart: "auto" }}>{`${Math.floor((recState.durationMillis ?? 0) / 60000)}:${String(Math.floor(((recState.durationMillis ?? 0) % 60000) / 1000)).padStart(2, "0")}`}</T>
+              </View>
+              <Tap onPress={() => void stopRecording(true)} feedback="press" accessibilityRole="button" accessibilityLabel={st("messages.sendVoice")} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" }}>
+                <Icon name="send" size={20} color={colors.accentInk} weight="fill" />
+              </Tap>
+            </>
+          ) : (
+          <>
+          <Tap
+            onPress={() => setAttachMenu(true)}
             disabled={sending}
             accessibilityRole="button"
-            accessibilityLabel="إرفاق صورة أو موقع"
-            style={({ pressed }) => [{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface2, alignItems: "center", justifyContent: "center", opacity: sending ? 0.5 : pressed ? 0.7 : 1 }]}
+            accessibilityLabel="إرفاق صورة أو فيديو أو موقع"
+            style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface2, alignItems: "center", justifyContent: "center" }}
           >
-            {sending ? <ActivityIndicator color={colors.muted} /> : <Ionicons name="add" size={24} color={colors.ink} />}
-          </Pressable>
+            {sending ? <ActivityIndicator color={colors.muted} /> : <Icon name="add" size={24} color={colors.ink} weight="bold" />}
+          </Tap>
           <TextInput
             value={text}
             onChangeText={setText}
@@ -251,23 +398,63 @@ export default function Chat() {
             maxLength={2000}
             style={{ flex: 1, maxHeight: 140, minHeight: 44, borderRadius: 22, backgroundColor: colors.surface2, color: colors.ink, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, fontFamily: fonts.regular, fontSize: 16, textAlign: "left" }}
           />
-          <Pressable
-            onPress={send}
-            disabled={!text.trim() || sending}
-            accessibilityRole="button"
-            accessibilityLabel="إرسال"
-            style={({ pressed }) => [{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center", opacity: !text.trim() || sending ? 0.5 : pressed ? 0.8 : 1 }]}
-          >
-            {/* The arrow points the way the text runs. */}
-            <Ionicons name="send" size={20} color={colors.accentInk} style={{ transform: [{ scaleX: -1 }] }} />
-          </Pressable>
+          {text.trim() || Platform.OS === "web" ? (
+            <Tap
+              onPress={send}
+              disabled={!text.trim() || sending}
+              feedback="press"
+              accessibilityRole="button"
+              accessibilityLabel="إرسال"
+              style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" }}
+            >
+              {/* The arrow points the way the text runs. */}
+              <Icon name="send" size={20} color={colors.accentInk} weight="fill" />
+            </Tap>
+          ) : (
+            <Tap onPress={() => void startRecording()} disabled={sending} feedback="press" accessibilityRole="button" accessibilityLabel={st("messages.record")} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" }}>
+              <Icon name="mic" size={22} color={colors.accentInk} weight="fill" />
+            </Tap>
+          )}
+          </>
+          )}
         </View>
       )}
+      {attachMenu ? (
+        <Menu
+          title="إرسال"
+          items={[
+            { icon: "picture", label: "صورة من المعرض", onPress: () => void sendPicture("library") },
+            { icon: "camera", label: "التقاط صورة", onPress: () => void sendPicture("camera") },
+            { icon: "play", label: "فيديو من المعرض", hint: "حتى 50 ميغابايت", onPress: () => void sendVideoFrom("library") },
+            { icon: "camera", label: "تصوير فيديو", onPress: () => void sendVideoFrom("camera") },
+            { icon: "venue", label: st("messages.shareLocation"), onPress: () => void sendLocation() },
+          ]}
+          onClose={() => setAttachMenu(false)}
+        />
+      ) : null}
+      {menuFor ? <Menu title={menuFor.body ? menuFor.body.slice(0, 60) : st("messages.options")} items={messageItems(menuFor)} onClose={() => setMenuFor(null)} /> : null}
+      {editing ? (
+        <PromptSheet
+          title={st("messages.edit")}
+          label={st("messages.editLabel")}
+          initial={editing.body}
+          maxLength={2000}
+          saveLabel={st("messages.save")}
+          onSave={async (v) => {
+            if (!v || v === editing.body) return;
+            const { error: e } = await supabase().rpc("edit_message", { p_message_id: editing.id, p_body: v });
+            if (e) return setError(errorText(dbCode(e)));
+            setMessages((prev) => prev?.map((x) => (x.id === editing.id ? { ...x, body: v } : x)) ?? prev);
+          }}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
+      {reporting ? <ReportSheet target="message" id={String(reporting.id)} onClose={() => setReporting(null)} /> : null}
     </KeyboardAvoidingView>
   );
 }
 
-function Bubble({ message: m, mine, name }: { message: Message; mine: boolean; name?: string }) {
+function Bubble({ message: m, mine, name, onLongPress }: { message: Message; mine: boolean; name?: string; onLongPress: () => void }) {
   const colors = useColors();
   const content = m.deleted_at ? (
     <T muted style={{ fontStyle: "italic" }}>حُذفت هذه الرسالة</T>
@@ -289,13 +476,13 @@ function Bubble({ message: m, mine, name }: { message: Message; mine: boolean; n
     </>
   );
   return (
-    <View style={{ alignSelf: mine ? "flex-start" : "flex-end", maxWidth: "82%" }}>
-      <View style={{ backgroundColor: mine ? "#1f4d2b" : colors.surface2, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8, gap: 4 }}>
+    <Pressable onLongPress={onLongPress} delayLongPress={350} style={{ alignSelf: mine ? "flex-start" : "flex-end", maxWidth: "82%" }} accessibilityHint={st("messages.options")}>
+      <View style={{ backgroundColor: mine ? colors.mine : colors.surface2, borderRadius: 20, borderBottomLeftRadius: mine ? 6 : 20, borderBottomRightRadius: mine ? 20 : 6, paddingHorizontal: 12, paddingVertical: 8, gap: 4 }}>
         {name ? <T weight="semibold" style={{ color: colors.accentText, fontSize: 13 }}>{name}</T> : null}
         {content}
         <T style={{ fontSize: 11, color: colors.faint, alignSelf: "flex-end" }}>{formatTime(m.created_at)}</T>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -309,7 +496,7 @@ function Place({ lat, lng }: { lat: number; lng: number }) {
   return (
     <Pressable onPress={open} accessibilityRole="link" accessibilityLabel="فتح الموقع في الخرائط" style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 }}>
       <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" }}>
-        <Ionicons name="location" size={20} color={colors.accentInk} />
+        <Icon name="venue" size={20} color={colors.accentInk} weight="fill" />
       </View>
       <View>
         <T weight="semibold">موقع</T>
@@ -319,50 +506,4 @@ function Place({ lat, lng }: { lat: number; lng: number }) {
   );
 }
 
-const clockOf = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
-/** A voice note: play or pause, and how far along. */
-function Voice({ uri }: { uri: string }) {
-  const colors = useColors();
-  const player = useAudioPlayer(uri);
-  const status = useAudioPlayerStatus(player);
-  const playing = status.playing;
-  const toggle = () => {
-    if (playing) return player.pause();
-    if (status.duration > 0 && status.currentTime >= status.duration - 0.2) void player.seekTo(0);
-    player.play();
-  };
-  const progress = status.duration > 0 ? Math.min(1, status.currentTime / status.duration) : 0;
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minWidth: 190 }}>
-      <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={playing ? "إيقاف مؤقت" : "تشغيل الرسالة الصوتية"} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" }}>
-        <Ionicons name={playing ? "pause" : "play"} size={18} color={colors.accentInk} />
-      </Pressable>
-      <View style={{ flex: 1, gap: 4 }}>
-        <View style={{ height: 4, borderRadius: 2, backgroundColor: colors.line, overflow: "hidden" }}>
-          <View style={{ width: `${progress * 100}%`, height: 4, backgroundColor: colors.accentText }} />
-        </View>
-        <T muted style={{ fontSize: 11 }}>{clockOf(playing || status.currentTime > 0 ? status.currentTime : status.duration)}</T>
-      </View>
-    </View>
-  );
-}
-
-/** A video: its still until played, then the phone's own player (full screen available). */
-function Video({ uri, poster }: { uri: string; poster?: string | null }) {
-  const [started, setStarted] = useState(false);
-  const player = useVideoPlayer(started ? uri : null, (p) => {
-    if (started) p.play();
-  });
-  if (!started) {
-    return (
-      <Pressable onPress={() => setStarted(true)} accessibilityRole="button" accessibilityLabel="تشغيل الفيديو" style={{ width: 220, height: 220, borderRadius: 12, overflow: "hidden", backgroundColor: "#000", alignItems: "center", justifyContent: "center" }}>
-        {poster ? <Image source={poster} style={{ position: "absolute", width: 220, height: 220 }} contentFit="cover" /> : null}
-        <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: "rgba(0,0,0,0.55)", alignItems: "center", justifyContent: "center" }}>
-          <Ionicons name="play" size={26} color="#fff" />
-        </View>
-      </Pressable>
-    );
-  }
-  return <VideoView player={player} style={{ width: 220, height: 220, borderRadius: 12 }} contentFit="cover" nativeControls fullscreenOptions={{ enable: true }} />;
-}

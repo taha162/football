@@ -9,9 +9,8 @@ import { bool, dbErrorCode, fail, intIn, localDateTime, ok, str, strs, uuid, zod
 import { MATCH_FORMATS, POSITIONS, SKILL_LEVELS } from "@/lib/domain/match";
 import { parseMoneyInput } from "@/lib/domain/money";
 import { toRpcLocal } from "@/lib/format";
-import { logger } from "@/lib/log";
-import { inspectImage, isPubliclyServed, randomFileName, UPLOAD_CACHE_SECONDS } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
+import { uploadTeamLogo } from "@/server/team-logo";
 
 type Rpc = Parameters<Awaited<ReturnType<typeof createClient>>["rpc"]>[0];
 
@@ -109,24 +108,8 @@ export async function uploadTeamLogoAction(_: ActionState, fd: FormData): Promis
   const id = uuid.safeParse(fd.get("team_id"));
   const file = fd.get("logo");
   if (!id.success || !(file instanceof File)) return fail("file_missing");
-  const img = await inspectImage(file);
-  if (!img.ok) return fail(img.error);
-  const supabase = await createClient();
-  const { data: team } = await supabase.from("teams").select("logo_path").eq("id", id.data).maybeSingle();
-  const path = `${id.data}/${randomFileName(img.ext)}`;
-  const { error: upErr } = await supabase.storage.from("team-logos").upload(path, img.bytes, { cacheControl: UPLOAD_CACHE_SECONDS, contentType: img.mime });
-  if (upErr) return fail("upload_failed");
-  if (!(await isPubliclyServed("team-logos", path))) {
-    await supabase.storage.from("team-logos").remove([path]);
-    logger.error("storage_not_public", { bucket: "team-logos" });
-    return fail("storage_not_public");
-  }
-  const { error } = await supabase.rpc("set_team_logo", { p_team_id: id.data, p_path: path });
-  if (error) {
-    await supabase.storage.from("team-logos").remove([path]);
-    return fail(dbErrorCode(error, "set_team_logo"));
-  }
-  if (team?.logo_path) await supabase.storage.from("team-logos").remove([team.logo_path]);
+  const result = await uploadTeamLogo(await createClient(), id.data, file);
+  if (!result.ok) return fail(result.code);
   revalidatePath(`/[locale]/teams/${id.data}`, "layout");
   return ok("logo_updated");
 }

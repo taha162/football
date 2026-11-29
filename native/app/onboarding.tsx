@@ -79,7 +79,7 @@ export default function Onboarding() {
       {error ? <Notice tone="danger">{error}</Notice> : null}
       <Field label="الاسم الظاهر" value={name} onChangeText={setName} maxLength={40} />
       <T weight="bold">المدينة</T>
-      <Choice options={cities.map((c) => ({ value: c.id, label: c.name_ar }))} value={city} onChange={(v) => setCity(v as string)} />
+      <Choice title="المدينة" options={cities.map((c) => ({ value: c.id, label: c.name_ar }))} value={city} onChange={(v) => setCity(v as string)} />
       <T weight="bold">مراكزك</T>
       <Choice multiple options={POSITIONS.map((p) => ({ value: p, label: st(`enums.position.${p}`) }))} value={positions} onChange={(v) => setPositions(v as string[])} />
       <T weight="bold">مستواك</T>

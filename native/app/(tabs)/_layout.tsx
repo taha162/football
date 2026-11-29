@@ -1,42 +1,116 @@
-import type { ColorValue } from "react-native";
-import { Redirect, Tabs } from "expo-router";
+import { Platform, Pressable, View } from "react-native";
+import { Redirect, Tabs, useRouter } from "expo-router";
+import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import { Glass } from "../../src/ui/glass";
+import { Icon, type IconName } from "../../src/ui/icons";
+import { T } from "../../src/ui/kit";
 import { useAuth } from "../../src/lib/auth";
+import { useUnread } from "../../src/lib/unread";
 import { fonts, useColors } from "../../src/ui/theme";
 
-type Icon = keyof typeof Ionicons.glyphMap;
-const tab = (title: string, icon: Icon) => ({
-  title,
-  tabBarIcon: ({ color, size }: { color: ColorValue; size: number }) => <Ionicons name={icon} color={color as string} size={size} />,
-});
-
-/** The bottom bar, as on the site's phone layout. Signed-in members only. */
+/**
+ * The bottom bar is the phone's own: on iPhone the Liquid Glass bar of iOS 26
+ * (it floats over the page and shrinks while scrolling), with SF Symbols that
+ * fill when chosen; on Android the Material bar with its icons. Signed-in
+ * members only.
+ */
 export default function TabsLayout() {
   const colors = useColors();
-  const { session, needsSecondStep } = useAuth();
-  const insets = useSafeAreaInsets();
+  const { ready, session, needsSecondStep } = useAuth();
+  const unread = useUnread();
+  // Opened straight on a tab (a notification, a link): wait for the saved session before deciding.
+  if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   if (!session) return <Redirect href="/sign-in" />;
   if (needsSecondStep) return <Redirect href="/second-step" />;
+  if (Platform.OS === "web") return <PreviewTabs messages={unread.messages} />;
+  return (
+    <NativeTabs
+      tintColor={colors.scheme === "dark" ? colors.accent : colors.pitchDeep}
+      iconColor={{ default: colors.muted, selected: colors.scheme === "dark" ? colors.accent : colors.pitchDeep }}
+      labelStyle={{ default: { fontFamily: fonts.semibold, fontSize: 11, color: colors.muted }, selected: { fontFamily: fonts.bold, fontSize: 11, color: colors.ink } }}
+      indicatorColor={`${colors.accent}66`}
+      backgroundColor={colors.scheme === "dark" ? colors.surface : "#ffffff"}
+      badgeBackgroundColor={colors.danger}
+      minimizeBehavior="onScrollDown"
+    >
+      <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} md="home" />
+        <NativeTabs.Trigger.Label>الرئيسية</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="matches">
+        <NativeTabs.Trigger.Icon sf={{ default: "soccerball", selected: "soccerball.inverse" }} md="sports_soccer" />
+        <NativeTabs.Trigger.Label>المباريات</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="venues">
+        <NativeTabs.Trigger.Icon sf={{ default: "mappin.and.ellipse", selected: "mappin.circle.fill" }} md="stadium" />
+        <NativeTabs.Trigger.Label>الملاعب</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="messages">
+        <NativeTabs.Trigger.Icon sf={{ default: "bubble.left.and.bubble.right", selected: "bubble.left.and.bubble.right.fill" }} md="forum" />
+        <NativeTabs.Trigger.Label>الرسائل</NativeTabs.Trigger.Label>
+        {unread.messages > 0 ? <NativeTabs.Trigger.Badge>{unread.messages > 99 ? "99+" : String(unread.messages)}</NativeTabs.Trigger.Badge> : null}
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="profile">
+        <NativeTabs.Trigger.Icon sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }} md="account_circle" />
+        <NativeTabs.Trigger.Label>حسابي</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+    </NativeTabs>
+  );
+}
+
+const WEB_TABS: { name: string; title: string; icon: IconName }[] = [
+  { name: "index", title: "الرئيسية", icon: "home" },
+  { name: "matches", title: "المباريات", icon: "match" },
+  { name: "venues", title: "الملاعب", icon: "venue" },
+  { name: "messages", title: "الرسائل", icon: "messages" },
+  { name: "profile", title: "حسابي", icon: "account" },
+];
+
+/**
+ * The browser preview of the screens only (the phones use their own bar
+ * above): a floating glass bar in the same places, so the pages can be
+ * checked right to left.
+ */
+function PreviewTabs({ messages }: { messages: number }) {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
   return (
     <Tabs
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.surface },
-        headerTintColor: colors.ink,
-        headerTitleStyle: { fontFamily: fonts.bold },
-        // Cairo's letters are tall: the bar leaves them room (and keeps clear of the home bar).
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line, height: 68 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 6 },
-        tabBarActiveTintColor: colors.accentText,
-        tabBarInactiveTintColor: colors.muted,
-        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 21 },
-        sceneStyle: { backgroundColor: colors.bg },
-      }}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
+      tabBar={({ state }) => (
+        <View pointerEvents="box-none" style={{ position: "absolute", left: 16, right: 16, bottom: insets.bottom + 12 }}>
+          <Glass radius={30} style={{ flexDirection: "row", padding: 6, shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 20 }}>
+            {WEB_TABS.map((t, i) => {
+              const on = state.index === i;
+              return (
+                <View key={t.name} style={{ flex: 1 }}>
+                  <Pressable
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={t.title}
+                    onPress={() => router.navigate(t.name === "index" ? "/" : (`/${t.name}` as never))}
+                    style={{ alignItems: "center", paddingVertical: 6, borderRadius: 24, backgroundColor: on ? `${colors.accent}55` : "transparent" }}
+                  >
+                    <Icon name={t.icon} size={23} color={on ? colors.ink : colors.muted} weight={on ? "fill" : "regular"} />
+                    <T weight={on ? "bold" : "semibold"} style={{ fontSize: 11, color: on ? colors.ink : colors.muted }}>{t.title}</T>
+                    {t.name === "messages" && messages > 0 ? (
+                      <View style={{ position: "absolute", top: 2, right: "28%", minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.danger, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 }}>
+                        <T weight="bold" style={{ color: "#fff", fontSize: 10, lineHeight: 14 }}>{messages}</T>
+                      </View>
+                    ) : null}
+                  </Pressable>
+                </View>
+              );
+            })}
+          </Glass>
+        </View>
+      )}
     >
-      <Tabs.Screen name="index" options={tab("الرئيسية", "home-outline")} />
-      <Tabs.Screen name="matches" options={tab("المباريات", "football-outline")} />
-      <Tabs.Screen name="venues" options={tab("الملاعب", "location-outline")} />
-      <Tabs.Screen name="messages" options={tab("الرسائل", "chatbubbles-outline")} />
-      <Tabs.Screen name="profile" options={tab("حسابي", "person-circle-outline")} />
+      {WEB_TABS.map((t) => (
+        <Tabs.Screen key={t.name} name={t.name} options={{ title: t.title }} />
+      ))}
     </Tabs>
   );
 }

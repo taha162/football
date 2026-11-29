@@ -34,6 +34,8 @@ const config: ExpoConfig = {
       NSMicrophoneUsageDescription: "للرسائل الصوتية والمكالمات مع اللاعبين.",
       NSLocationWhenInUseUsageDescription: "لإرسال موقعك في المحادثة حين تختار ذلك.",
       ITSAppUsesNonExemptEncryption: false,
+      // A voice call goes on while the screen is locked or another app is open.
+      UIBackgroundModes: ["audio"],
     },
     entitlements: { "aps-environment": "production" },
   },
@@ -63,9 +65,11 @@ const config: ExpoConfig = {
     // Asked for at the moment of use only (a picture to send, or the member's own).
     ["expo-image-picker", { photosPermission: "لاختيار صورة من هاتفك لإرسالها أو لصورتك الشخصية.", cameraPermission: "لالتقاط صورة ترسلها في المحادثة، أو لصورتك الشخصية.", microphonePermission: false }],
     ["expo-location", { locationWhenInUsePermission: "لإرسال موقعك في المحادثة حين تختار ذلك." }],
-    // Playing voice notes only, for now: no recording, so no microphone.
-    ["expo-audio", { microphonePermission: false, recordAudioAndroid: false }],
+    // Voice notes: recorded in a conversation (the microphone is asked for then) and played.
+    ["expo-audio", { microphonePermission: "لتسجيل الرسائل الصوتية في المحادثات.", recordAudioAndroid: true }],
     "expo-video",
+    // Voice calls (WebRTC, as on the site): the microphone is asked for when a call starts or is answered.
+    ["@config-plugins/react-native-webrtc", { microphonePermission: "للرسائل الصوتية والمكالمات مع اللاعبين.", cameraPermission: "لالتقاط صورة ترسلها في المحادثة، أو لصورتك الشخصية." }],
   ],
   experiments: { typedRoutes: false },
   extra: {

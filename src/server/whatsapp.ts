@@ -3,20 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { getLocale } from "next-intl/server";
-import { z } from "zod";
 import { redirect } from "@/i18n/navigation";
 import { isLocale, type Locale } from "@/i18n/routing";
-import { bool, dbErrorCode, fail, ok, str, uuid, zodFieldErrors, type ActionState } from "@/lib/actions";
+import { bool, dbErrorCode, fail, ok, str, type ActionState } from "@/lib/actions";
 import { getCurrentUser } from "@/lib/auth";
 import { logger } from "@/lib/log";
 import { clearVerifyTicket, getVerifyTicket, setVerifyTicket } from "@/lib/phone-verification";
 import { openSession, resetWithWhatsapp, signUpWithWhatsapp, verificationState } from "@/server/signup-core";
-import { inspectImage, randomFileName, UPLOAD_CACHE_SECONDS } from "@/lib/storage";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import type { Json } from "@/lib/supabase/types";
-import { bot, whatsappConfig } from "@/lib/whatsapp";
+import { bot } from "@/lib/whatsapp";
 import { deliverWhatsapp } from "@/lib/whatsapp-outbox";
+import { startCampaign, stopCampaign } from "@/server/promo-core";
 
 async function currentLocale(): Promise<Locale> {
   const l = await getLocale();
@@ -99,99 +96,25 @@ async function refused(action: string, code: string) {
   }
 }
 
-/** Starts a campaign to everyone who opted in (or one city's). The database checks the admin role. */
+/** Starts a campaign to everyone who opted in (or one city's). The database checks the admin role (server/promo-core.ts). */
 export async function startCampaignAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  if (!whatsappConfig().canSend) return fail("whatsapp_not_configured");
-  const parsed = z
-    .object({
-      body: z.string().trim().min(5, "too_short").max(1000, "too_long"),
-      city_id: uuid.optional(),
-      // A place: one of the venues, by its coordinates.
-      venue_id: uuid.optional(),
-      link: z
-        .string()
-        .trim()
-        .max(500, "too_long")
-        .refine((v) => /^https:\/\/[^\s]+$/.test(v), "invalid_link")
-        .optional(),
-    })
-    .safeParse({ body: fd.get("body"), city_id: str(fd, "city_id"), venue_id: str(fd, "venue_id"), link: str(fd, "link") });
-  if (!parsed.success) return fail("validation", zodFieldErrors(parsed.error));
-  if (!(await getCurrentUser())?.isAdmin) {
-    await refused("admin_start_promo_campaign", "forbidden");
-    return fail("forbidden");
-  }
-  const supabase = await createClient();
-
-  // The picture, if any: a JPG or PNG (WhatsApp shows those as photos), under a new name.
-  // Storage lets only admins write to promo-images; the database checks it is there.
-  let imagePath: string | null = null;
   const file = fd.get("image");
-  if (file instanceof File && file.size > 0) {
-    const img = await inspectImage(file);
-    if (!img.ok) return fail("validation", { image: img.error });
-    if (img.ext !== "jpg" && img.ext !== "png") return fail("validation", { image: "promo_image_type" });
-    imagePath = randomFileName(img.ext);
-    const { error: upError } = await supabase.storage
-      .from("promo-images")
-      .upload(imagePath, img.bytes, { cacheControl: UPLOAD_CACHE_SECONDS, contentType: img.mime, upsert: false });
-    if (upError) {
-      logger.warn("promo_image_upload_failed", { message: upError.message.slice(0, 120) });
-      return fail("upload_failed");
-    }
-  }
-  const forget = async () => {
-    if (imagePath) await supabase.storage.from("promo-images").remove([imagePath]);
-  };
-
-  const { data, error } = await supabase.rpc("admin_start_promo_campaign", {
-    p_body: parsed.data.body,
-    p_city_id: parsed.data.city_id as string,
-    ...(imagePath ? { p_image_path: imagePath } : {}),
-    ...(parsed.data.venue_id ? { p_venue_id: parsed.data.venue_id } : {}),
-    ...(parsed.data.link ? { p_link_url: parsed.data.link } : {}),
-  });
-  if (error) {
-    await forget();
-    // A database without 0031 knows no picture, place or link.
-    if (error.code === "PGRST202") return fail("promo_media_unavailable");
-    const code = dbErrorCode(error, "admin_start_promo_campaign");
-    await refused("admin_start_promo_campaign", code);
-    return fail(code);
-  }
-  const started = data as { campaign_id: string; recipients: number };
-  logger.info("whatsapp_campaign_started", { campaign: started.campaign_id, recipients: started.recipients });
+  const res = await startCampaign(
+    await createClient(),
+    { body: fd.get("body"), city_id: str(fd, "city_id"), venue_id: str(fd, "venue_id"), link: str(fd, "link") },
+    file instanceof File ? file : null,
+  );
+  if (!res.ok) return fail(res.code, res.fields);
   // The first small batch goes to the bot now rather than at the next scheduled run.
   after(() => deliverWhatsapp().then(() => undefined));
   revalidatePath("/[locale]/admin/promotions", "page");
-  return ok("campaign_started", { recipients: started.recipients });
+  return ok("campaign_started", { recipients: res.recipients ?? 0 });
 }
 
 /** Stops a campaign: what waits in the site is skipped; the bot drops what it still holds. */
 export async function stopCampaignAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const id = uuid.safeParse(fd.get("campaign_id"));
-  if (!id.success) return fail("invalid");
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_stop_promo_campaign", { p_campaign_id: id.data });
-  if (error) {
-    const code = dbErrorCode(error, "admin_stop_promo_campaign");
-    await refused("admin_stop_promo_campaign", code);
-    return fail(code);
-  }
-  const inFlight = ((data as { in_flight?: string[] } | null)?.in_flight ?? []).filter((x) => typeof x === "string");
-  if (inFlight.length > 0) {
-    const res = await bot.cancel(inFlight, "campaign_stopped");
-    const admin = createAdminClient();
-    if (res.ok && admin && res.data.cancelled.length > 0) {
-      const results = res.data.cancelled.map((cid) => ({ id: cid, state: "cancelled", error: "campaign_stopped" }));
-      const { error: reportError } = await admin.rpc("wa_outbox_delivered", { p_results: results as unknown as Json });
-      if (reportError) logger.error("whatsapp_outbox_failed", { step: "cancel", code: reportError.code });
-    } else if (!res.ok) {
-      // The bot was unreachable: what it already holds may still go out.
-      logger.warn("whatsapp_campaign_cancel_failed", { campaign: id.data, reason: res.error });
-    }
-  }
-  logger.info("whatsapp_campaign_stopped", { campaign: id.data });
+  const res = await stopCampaign(await createClient(), fd.get("campaign_id"));
+  if (!res.ok) return fail(res.code);
   revalidatePath("/[locale]/admin/promotions", "page");
   return ok("campaign_stopped");
 }

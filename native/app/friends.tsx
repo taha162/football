@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, TextInput, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "../src/ui/icons";
 import { errorText } from "../src/lib/errors";
 import { friendAction, type Relation } from "../src/lib/people";
 import { publicUrl, supabase } from "../src/lib/supabase";
@@ -90,7 +90,7 @@ export default function Friends() {
           style={{ flex: 1, minHeight: 48, color: colors.ink, fontFamily: fonts.regular, fontSize: 16, textAlign: "left" }}
         />
         <Pressable onPress={search} accessibilityRole="button" accessibilityLabel="بحث" style={{ padding: 6 }}>
-          <Ionicons name="search" size={20} color={colors.accentText} />
+          <Icon name="search" size={20} color={colors.accentText} weight="bold" />
         </Pressable>
       </View>
       {found === null ? <Notice tone="info">{`لا يوجد عضو باسم المستخدم @${query.trim().replace(/^@+/, "")}.`}</Notice> : null}
@@ -125,7 +125,7 @@ export default function Friends() {
         <Card>
           {friends.map((p) => (
             <Row key={p.user_id} p={p}>
-              <Ionicons name="chevron-back" size={18} color={colors.faint} />
+              <Icon name="forward" size={18} color={colors.faint} />
             </Row>
           ))}
         </Card>

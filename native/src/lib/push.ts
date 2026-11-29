@@ -49,12 +49,31 @@ export async function unregisterPush(): Promise<void> {
 /** Where a tapped notification leads, in the app: its page on the site (href) mapped to a screen. */
 export function screenFor(href: unknown): string | null {
   if (typeof href !== "string") return null;
-  const chat = /^\/messages\/([0-9a-f-]{36})/.exec(href);
-  if (chat) return `/chat/${chat[1]}`;
-  const match = /^\/matches\/([0-9a-f-]{36})/.exec(href);
-  if (match) return `/match/${match[1]}`;
-  const venue = /^\/venues\/([0-9a-f-]{36})/.exec(href);
-  if (venue) return `/venue/${venue[1]}`;
-  if (href.startsWith("/messages")) return "/messages";
+  const path = href.replace(/^\/(ar|en)(?=\/)/, "").split(/[?#]/)[0];
+  const id = "([0-9a-f-]{36})";
+  const rules: [RegExp, (m: RegExpExecArray) => string][] = [
+    [new RegExp(`^/messages/${id}`), (m) => `/chat/${m[1]}`],
+    [new RegExp(`^/matches/${id}`), (m) => `/match/${m[1]}`],
+    [new RegExp(`^/venues/${id}`), (m) => `/venue/${m[1]}`],
+    [new RegExp(`^/teams/${id}/manage`), (m) => `/team-manage/${m[1]}`],
+    [new RegExp(`^/teams/${id}`), (m) => `/team/${m[1]}`],
+    [new RegExp(`^/tournaments/${id}`), (m) => `/tournament/${m[1]}`],
+    [new RegExp(`^/manage/venues/${id}`), (m) => `/manage/venue/${m[1]}`],
+    [new RegExp(`^/players/${id}`), (m) => `/player/${m[1]}`],
+    [/^\/my\/bookings/, () => "/bookings"],
+    [/^\/my\/matches/, () => "/my-matches"],
+    [/^\/messages/, () => "/messages"],
+    [/^\/friends/, () => "/friends"],
+    [/^\/settings/, () => "/settings"],
+    [/^\/opponents/, () => "/opponents"],
+    [/^\/profile/, () => "/profile"],
+    [/^\/admin\/(reports|users|venues|content|bookings|promotions|audit|settings)/, (m) => `/admin/${m[1]}`],
+    [/^\/admin/, () => "/admin"],
+    [/^\/notifications/, () => "/notifications"],
+  ];
+  for (const [re, to] of rules) {
+    const m = re.exec(path);
+    if (m) return to(m);
+  }
   return "/";
 }

@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import { siteApi } from "./api";
 import { dbCode } from "./errors";
 import { registerForPush, unregisterPush } from "./push";
+import { secondFactor } from "./second-factor";
 import { supabase } from "./supabase";
 
 export interface Profile {
@@ -10,6 +11,13 @@ export interface Profile {
   display_name: string;
   username: string | null;
   avatar_path: string | null;
+  city_id: string | null;
+  positions: string[];
+  skill_level: string | null;
+  /** "admin", "moderator"… (links only; the database decides what each may do). */
+  roles: string[];
+  /** Works at a venue (its bookings to answer). */
+  venueStaff: boolean;
   onboarded_at: string | null;
 }
 
@@ -53,8 +61,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [needsSecondStep, setNeedsSecondStep] = useState(false);
 
   const loadProfile = useCallback(async (userId: string) => {
-    const { data } = await supabase().from("profiles").select("id, display_name, username, avatar_path, onboarded_at").eq("id", userId).maybeSingle();
-    setProfile((data as Profile | null) ?? null);
+    const db = supabase();
+    // Roles only choose which links to show: every admin or venue action is checked again by the database.
+    const [{ data }, { data: roles }, { data: staff }] = await Promise.all([
+      db.from("profiles").select("id, display_name, username, avatar_path, onboarded_at, city_id, positions, skill_level").eq("id", userId).maybeSingle(),
+      db.from("user_roles").select("role").eq("user_id", userId),
+      db.from("venue_staff").select("venue_id").eq("user_id", userId).limit(1),
+    ]);
+    const roleList = ((roles ?? []) as { role: string }[]).map((r) => r.role);
+    setProfile(data ? { ...(data as Omit<Profile, "roles" | "venueStaff">), roles: roleList, venueStaff: (staff ?? []).length > 0 } : null);
   }, []);
 
   const checkLevel = useCallback(async () => {
@@ -106,14 +121,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const verifySecondStep = useCallback<Auth["verifySecondStep"]>(
     async (code) => {
-      const client = supabase();
-      const { data: factors } = await client.auth.mfa.listFactors();
-      const factor = factors?.totp?.[0];
-      if (!factor) return "generic";
-      const { error } = await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code: code.replace(/\s/g, "") });
-      if (error) return "invalid_code";
+      // Through the site, so wrong codes count toward the same limits as there.
+      const res = await secondFactor("verify", { code });
+      if (res.error) return res.field?.error ?? res.error;
       setNeedsSecondStep(false);
-      const { data } = await client.auth.getSession();
+      const { data } = await supabase().auth.getSession();
       if (data.session) await loadProfile(data.session.user.id);
       void registerForPush();
       return null;

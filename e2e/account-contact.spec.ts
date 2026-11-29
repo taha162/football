@@ -118,3 +118,45 @@ test.describe("Account e-mail and number", () => {
     await expect(section.getByText("هذا الرقم مرتبط بحساب آخر في «الملعب».")).toBeVisible();
   });
 });
+
+/** The same from the phone app (/api/app/account, server/account-change.ts). */
+test.describe("Account e-mail and number from the app", () => {
+  /** The app sends its session with each step, and keeps the one that comes back. */
+  const as = async (request: import("@playwright/test").APIRequestContext, email: string) => {
+    let session = (await (await request.post("/api/app/sign-in", { data: { email, password: PASSWORD } })).json()) as { accessToken: string; refreshToken: string };
+    return async (data: Record<string, unknown>) => {
+      const json = await (await request.post("/api/app/account", { data: { ...data, ...session } })).json();
+      if (json.session) session = json.session;
+      return json;
+    };
+  };
+
+  test("an e-mail change: the password first, then the codes; the new address is the account's", async ({ request }) => {
+    const me = await createAuthUser("App mover");
+    const next = newEmail();
+    const call = await as(request, me.email);
+    expect((await request.post("/api/app/account", { data: { op: "email_start", email: next } })).status()).toBe(401);
+    expect((await call({ op: "email_start", email: next, current_password: "not-my-password" })).field).toEqual({ name: "current_password", error: "wrong_password" });
+    expect((await call({ op: "email_start", email: me.email, current_password: PASSWORD })).field).toEqual({ name: "email", error: "same_email" });
+    expect(await call({ op: "email_start", email: next, current_password: PASSWORD })).toMatchObject({ ok: true });
+    expect((await call({ op: "email_confirm", code: "000000", left: "new" })).error).toBe("invalid_code");
+    let answer = await call({ op: "email_confirm", code: await emailedCode(next), left: "new" });
+    // Supabase may also want the current address's code.
+    if (answer.done === false) answer = await call({ op: "email_confirm", code: await emailedCode(me.email), left: answer.left });
+    expect(answer).toMatchObject({ ok: true, done: true });
+    expect(await admin("select email from auth.users where id = $1", [me.id])).toEqual([{ email: next }]);
+    expect(await admin("select 1 from public.notifications where user_id = $1 and type = 'email_changed'", [me.id])).toHaveLength(1);
+  });
+
+  test("a number: the password, then the code from that number's WhatsApp; the waiting screen then says it's done", async ({ request, baseURL }) => {
+    const me = await createAuthUser("App number");
+    const number = phone();
+    const call = await as(request, me.email);
+    const step = await call({ op: "phone_start", phone: localFormat(number), current_password: PASSWORD });
+    expect(step).toMatchObject({ next: "whatsapp" });
+    expect(step.code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+    expect((await whatsappMessage(baseURL!, number, step.code)).reply).toContain("تم ربط هذا الرقم بحسابك");
+    expect(await (await request.post("/api/app/whatsapp", { data: { ticket: step.ticket } })).json()).toEqual({ state: "done", next: "settings" });
+    expect(await admin("select phone from private.user_phones where user_id = $1", [me.id])).toEqual([{ phone: number }]);
+  });
+});

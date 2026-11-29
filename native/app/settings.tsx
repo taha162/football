@@ -1,10 +1,11 @@
 import { useCallback, useState } from "react";
 import { ScrollView, Switch, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "../src/lib/auth";
 import { dbCode, errorText, fieldText } from "../src/lib/errors";
 import { publicUrl, supabase } from "../src/lib/supabase";
 import { st } from "../src/lib/texts";
+import { SmallButton, WideButton } from "../src/ui/bits";
 import { Avatar, Button, Card, Field, Loading, Notice, T } from "../src/ui/kit";
 import { useColors } from "../src/ui/theme";
 
@@ -34,28 +35,38 @@ const OPTIONAL = [
  * through the same database functions as the site.
  */
 export default function Settings() {
-  const { profile, refreshProfile } = useAuth();
+  const { profile, refreshProfile, session } = useAuth();
   const colors = useColors();
+  const router = useRouter();
+  const [whatsapp, setWhatsapp] = useState<{ bookings: boolean; promos: boolean } | null>(null);
   const [muted, setMuted] = useState<Set<string> | null>(null);
   const [hidden, setHidden] = useState(false);
   const [blocked, setBlocked] = useState<{ blocked_id: string; profile: { display_name: string; avatar_path: string | null } | null }[]>([]);
   const [username, setUsername] = useState(profile?.username ?? "");
-  const [message, setMessage] = useState<{ tone: "danger" | "success"; text: string } | null>(null);
+  const { changed } = useLocalSearchParams<{ changed?: string }>();
+  const [message, setMessage] = useState<{ tone: "danger" | "success"; text: string } | null>(
+    changed === "email" ? { tone: "success", text: st("settings.emailChanged") } : changed === "phone" ? { tone: "success", text: st("settings.phoneChanged") } : null,
+  );
   const [usernameError, setUsernameError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!profile) return;
     const db = supabase();
-    const [{ data: prefs }, presence, { data: blocks }] = await Promise.all([
+    const [{ data: prefs }, presence, { data: blocks }, consent] = await Promise.all([
       db.from("user_preferences").select("notification_prefs").eq("user_id", profile.id).maybeSingle(),
       db.rpc("my_presence_hidden"),
       db.from("user_blocks").select("blocked_id, profile:profiles!user_blocks_blocked_id_fkey(display_name, avatar_path)").eq("blocker_id", profile.id),
+      db.from("whatsapp_consent").select("opted_in_at, opted_out_at, bookings_off_at").eq("user_id", profile.id).maybeSingle(),
     ]);
+    // WhatsApp messages: for accounts with a confirmed number (they have a consent row, or sign in by number).
+    const c = consent.data as { opted_in_at: string | null; opted_out_at: string | null; bookings_off_at: string | null } | null;
+    const phoneAccount = Boolean(session?.user.email?.endsWith("@phone.malaab.invalid") || session?.user.phone);
+    setWhatsapp(!consent.error && (c || phoneAccount) ? { bookings: !c?.bookings_off_at, promos: Boolean(c?.opted_in_at && !c?.opted_out_at) } : null);
     const p = ((prefs as { notification_prefs?: Record<string, boolean> } | null)?.notification_prefs ?? {}) as Record<string, boolean>;
     setMuted(new Set(Object.entries(p).filter(([, v]) => v === false).map(([k]) => k)));
     setHidden(Boolean(presence.data));
     setBlocked((blocks ?? []) as unknown as typeof blocked);
-  }, [profile]);
+  }, [profile, session]);
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -83,6 +94,31 @@ export default function Settings() {
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }} keyboardShouldPersistTaps="handled">
       {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+
+      <T weight="bold" style={{ fontSize: 17 }}>{st("settings.account")}</T>
+      <Card>
+        {session?.user.email && !session.user.email.endsWith("@phone.malaab.invalid") ? (
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <T muted style={{ width: 110 }}>{st("settings.email")}</T>
+            <T style={{ flex: 1, direction: "ltr" }}>{session.user.email}</T>
+          </View>
+        ) : null}
+        {session?.user.phone ? (
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <T muted style={{ width: 110 }}>{st("settings.phone")}</T>
+            <T style={{ flex: 1, direction: "ltr" }}>+{session.user.phone}</T>
+          </View>
+        ) : null}
+        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+          <SmallButton
+            icon="mail"
+            label={session?.user.email && !session.user.email.endsWith("@phone.malaab.invalid") ? st("settings.changeEmail") : st("settings.addEmail")}
+            onPress={() => router.push({ pathname: "/account-contact", params: { kind: "email" } })}
+          />
+          <SmallButton icon="whatsapp" label={session?.user.phone ? st("settings.changePhone") : st("settings.addPhone")} onPress={() => router.push({ pathname: "/account-contact", params: { kind: "phone" } })} />
+        </View>
+        <T muted style={{ fontSize: 12 }}>{st("settings.deleteNote")}</T>
+      </Card>
 
       <T weight="bold" style={{ fontSize: 17 }}>اسم المستخدم</T>
       <Card>
@@ -129,6 +165,35 @@ export default function Settings() {
           </View>
         ))}
       </Card>
+
+      {whatsapp ? (
+        <>
+          <T weight="bold" style={{ fontSize: 17 }}>{st("settings.whatsapp")}</T>
+          <Card style={{ gap: 0 }}>
+            <T muted style={{ fontSize: 13, paddingBottom: 6 }}>{st("settings.whatsappHint")}</T>
+            {(["bookings", "promos"] as const).map((k, i) => (
+              <View key={k} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
+                <T style={{ flex: 1 }}>{st(k === "bookings" ? "settings.whatsappBookings" : "settings.whatsappPromos")}</T>
+                <Switch
+                  value={whatsapp[k]}
+                  accessibilityLabel={st(k === "bookings" ? "settings.whatsappBookings" : "settings.whatsappPromos")}
+                  trackColor={{ true: colors.accentText, false: colors.lineStrong }}
+                  onValueChange={async (on) => {
+                    const next = { ...whatsapp, [k]: on };
+                    setWhatsapp(next);
+                    const { error } = await supabase().rpc("set_my_whatsapp_settings", { p_bookings: next.bookings, p_promos: next.promos });
+                    if (error) setMessage({ tone: "danger", text: errorText(dbCode(error)) });
+                  }}
+                />
+              </View>
+            ))}
+            <T muted style={{ fontSize: 12, paddingTop: 6 }}>{st("settings.whatsappStopHint")}</T>
+          </Card>
+        </>
+      ) : null}
+
+      <T weight="bold" style={{ fontSize: 17 }}>{st("settings.secondFactor")}</T>
+      <WideButton icon="shield" label="الأمان والتحقق بخطوتين" onPress={() => router.push("/security")} />
 
       <T weight="bold" style={{ fontSize: 17 }}>المحظورون</T>
       <Card>
