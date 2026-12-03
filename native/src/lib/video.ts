@@ -1,19 +1,14 @@
 import { Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
-import type { UploadTask } from "expo-file-system/legacy";
+import * as FileSystem from "expo-file-system/legacy";
+import * as VideoThumbnails from "expo-video-thumbnails";
 import { siteUpload } from "./media";
 import { anonKey } from "./supabase";
 
 /** As on the site (src/lib/message-video.ts): mp4, mov or webm, 50 MB at most. */
 export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const TYPES: Record<string, string> = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
-
-// Loaded when a video is sent, never as the app opens (a native part that fails to load costs videos only).
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const fileSystem = () => require("expo-file-system/legacy") as typeof import("expo-file-system/legacy");
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const thumbnails = () => require("expo-video-thumbnails") as typeof import("expo-video-thumbnails");
 
 export interface PickedVideo {
   uri: string;
@@ -24,28 +19,38 @@ export interface PickedVideo {
   poster: string | null;
 }
 
-/** A video from the phone (gallery or camera). Null when the member cancels or refuses access. */
+const asFileUri = (uri: string) => (uri.startsWith("file://") || /^https?:\/\//.test(uri) ? uri : `file://${uri}`);
+
+/**
+ * A video from the phone (gallery or camera). Null when the member cancels,
+ * refuses access, or anything fails; an error object when the video itself
+ * can't be sent (wrong kind, too big). No throw ever reaches the caller.
+ */
 export async function pickVideo(source: "library" | "camera"): Promise<PickedVideo | { error: string } | null> {
-  const ask = source === "camera" ? ImagePicker.requestCameraPermissionsAsync : ImagePicker.requestMediaLibraryPermissionsAsync;
-  if (Platform.OS !== "web" && !(await ask()).granted) return null;
-  const launch = source === "camera" ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
-  const result = await launch({ mediaTypes: ["videos"], quality: 1, videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium });
-  const asset = result.canceled ? null : result.assets[0];
-  if (!asset) return null;
-  const ext = (asset.fileName ?? asset.uri).split(".").pop()?.toLowerCase() ?? "";
-  const type = asset.mimeType && Object.values(TYPES).includes(asset.mimeType) ? asset.mimeType : TYPES[ext];
-  if (!type) return { error: "video_type_not_allowed" };
-  if (asset.fileSize && asset.fileSize > MAX_VIDEO_BYTES) return { error: "video_too_large" };
-  let poster: string | null = null;
   try {
-    const still = await thumbnails().getThumbnailAsync(asset.uri, { time: 0, quality: 0.8 });
-    const longer = Math.max(still.width, still.height);
-    const small = await manipulateAsync(still.uri, longer > 640 ? [{ resize: still.width >= still.height ? { width: 640 } : { height: 640 } }] : [], { compress: 0.7, format: SaveFormat.JPEG });
-    poster = small.uri;
+    const ask = source === "camera" ? ImagePicker.requestCameraPermissionsAsync : ImagePicker.requestMediaLibraryPermissionsAsync;
+    if (Platform.OS !== "web" && !(await ask()).granted) return null;
+    const launch = source === "camera" ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
+    const result = await launch({ mediaTypes: ["videos"], quality: 1, videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium });
+    const asset = result.canceled ? null : result.assets?.[0];
+    if (!asset?.uri) return null;
+    const ext = (asset.fileName ?? asset.uri).split(".").pop()?.toLowerCase() ?? "";
+    const type = asset.mimeType && Object.values(TYPES).includes(asset.mimeType) ? asset.mimeType : TYPES[ext];
+    if (!type) return { error: "video_type_not_allowed" };
+    if (asset.fileSize && asset.fileSize > MAX_VIDEO_BYTES) return { error: "video_too_large" };
+    let poster: string | null = null;
+    try {
+      const still = await VideoThumbnails.getThumbnailAsync(asset.uri, { time: 0, quality: 0.8 });
+      const longer = Math.max(still.width, still.height);
+      const small = await manipulateAsync(still.uri, longer > 640 ? [{ resize: still.width >= still.height ? { width: 640 } : { height: 640 } }] : [], { compress: 0.7, format: SaveFormat.JPEG });
+      poster = small.uri;
+    } catch {
+      // The still is a nicety: the video goes without it.
+    }
+    return { uri: asset.uri, type, size: asset.fileSize ?? null, seconds: asset.duration ? Math.max(1, Math.round(asset.duration / 1000)) : null, poster };
   } catch {
-    // The still is a nicety: the video goes without it.
+    return null;
   }
-  return { uri: asset.uri, type, size: asset.fileSize ?? null, seconds: asset.duration ? Math.max(1, Math.round(asset.duration / 1000)) : null, poster };
 }
 
 /**
@@ -59,7 +64,7 @@ export async function sendVideo(
   video: PickedVideo,
   body: string,
   onProgress: (share: number) => void,
-  holder: { current: UploadTask | null },
+  holder: { current: FileSystem.UploadTask | null },
 ): Promise<{ ok?: boolean; error?: string }> {
   const size = video.size ?? (Platform.OS === "web" ? (await (await fetch(video.uri)).blob()).size : 0);
   const start = await siteUpload<{ path?: string; url?: string }>("/api/app/video", { op: "start", conversation_id: conversationId, type: video.type, size: String(size || 1) }, {});
@@ -71,8 +76,7 @@ export async function sendVideo(
       if (!res.ok) return { error: res.status === 413 ? "video_too_large" : "upload_failed" };
       onProgress(1);
     } else {
-      const fs = fileSystem();
-      const task = fs.createUploadTask(start.url, video.uri, { httpMethod: "PUT", uploadType: fs.FileSystemUploadType.BINARY_CONTENT, headers }, (p) => {
+      const task = FileSystem.createUploadTask(start.url, asFileUri(video.uri), { httpMethod: "PUT", uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT, headers }, (p) => {
         if (p.totalBytesExpectedToSend > 0) onProgress(p.totalBytesSent / p.totalBytesExpectedToSend);
       });
       holder.current = task;

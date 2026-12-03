@@ -39,7 +39,10 @@ const config: ExpoConfig = {
       NSLocationWhenInUseUsageDescription: "لإرسال موقعك في المحادثة حين تختار ذلك.",
       ITSAppUsesNonExemptEncryption: false,
       // A voice call goes on while the screen is locked or another app is open.
-      UIBackgroundModes: ["audio"],
+      // `audio` keeps the audio stream playing; `voip` keeps the WebRTC connection's
+      // network sockets alive so the call doesn't drop when the member looks at
+      // another app and comes back.
+      UIBackgroundModes: ["audio", "voip"],
     },
     entitlements: sideload ? {} : { "aps-environment": "production" },
   },

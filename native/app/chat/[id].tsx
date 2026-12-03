@@ -6,6 +6,7 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import * as Clipboard from "expo-clipboard";
 import * as Location from "expo-location";
 import { Icon } from "../../src/ui/icons";
+import { openImage } from "../../src/ui/image-viewer";
 import { Video, Voice } from "../../src/ui/media-player";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../src/lib/auth";
@@ -315,7 +316,7 @@ export default function Chat() {
 
   if (!messages) return <Loading />;
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? insets.top + 44 : 0}>
       <FlatList
         data={messages}
         inverted
@@ -471,7 +472,11 @@ function Bubble({ message: m, mine, name, onLongPress }: { message: Message; min
     </>
   ) : (
     <>
-      {m.image_url ? <Image source={m.image_url} style={{ width: 220, height: 220, borderRadius: 12 }} contentFit="cover" accessibilityLabel="صورة" /> : m.image_path ? <T>📷 صورة</T> : null}
+      {m.image_url ? (
+        <Pressable onPress={() => openImage(m.image_url)} accessibilityRole="button" accessibilityLabel="عرض الصورة">
+          <Image source={m.image_url} style={{ width: 220, height: 220, borderRadius: 12 }} contentFit="cover" accessibilityLabel="صورة" />
+        </Pressable>
+      ) : m.image_path ? <T>📷 صورة</T> : null}
       {m.body ? <T selectable>{m.body}</T> : null}
     </>
   );
