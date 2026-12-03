@@ -1,9 +1,8 @@
 import "react-native-url-polyfill/auto";
-import { AppState, Platform } from "react-native";
+import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { RemoteConfig } from "./config";
-import { secureStorage } from "./secure-storage";
 
 /**
  * The database, as the signed-in member: what they may see and do is decided
@@ -18,8 +17,12 @@ export function initSupabase(config: RemoteConfig): SupabaseClient {
   storageBase = `${config.supabaseUrl}/storage/v1/object/public`;
   anon = config.supabaseAnonKey;
   client = createClient(config.supabaseUrl, config.supabaseAnonKey, {
-    // The phone's keychain; a browser (a preview of the screens only, never shipped) has none.
-    auth: { storage: Platform.OS === "web" ? AsyncStorage : secureStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+    // The phone's AsyncStorage: reliable across launches. We used to put the session
+    // in the keychain, but a sideload-signed iPhone build (free Apple ID, re-signed
+    // every 7 days) changes keychain access groups each time and lost the session —
+    // the member was signed out after opening the app the first time. The browser
+    // preview has no secure storage either, so AsyncStorage everywhere.
+    auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
   });
   // Keep the session fresh only while the app is on screen.
   AppState.addEventListener("change", (state) => {

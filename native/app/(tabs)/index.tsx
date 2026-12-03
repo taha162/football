@@ -77,7 +77,7 @@ export default function Home() {
 
   return (
     <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentInsetAdjustmentBehavior="never"
-      contentContainerStyle={{ paddingTop: insets.top + 6, paddingBottom: tabSpace, gap: 26 }}
+      contentContainerStyle={{ paddingTop: insets.top + 4, paddingBottom: tabSpace, gap: 18 }}
       refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accentText} onRefresh={async () => { setRefreshing(true); await load(); await refreshUnread(); setRefreshing(false); }} />}
     >
       {/* Who, and the bell. */}
@@ -293,8 +293,8 @@ function Stat({ value, label, onPress }: { value: number; label: string; onPress
 function EmptyBoard({ onCreate }: { onCreate: () => void }) {
   const colors = useColors();
   return (
-    <View style={{ borderRadius: 30, overflow: "hidden", backgroundColor: "#06120b" }}>
-      <LinearGradient colors={["#06120b", "#0f3a1f"]} style={{ padding: 24, gap: 12, minHeight: 220, justifyContent: "flex-end" }}>
+    <View style={{ borderRadius: 24, overflow: "hidden", backgroundColor: "#06120b" }}>
+      <LinearGradient colors={["#06120b", "#0f3a1f"]} style={{ padding: 20, gap: 10, minHeight: 170, justifyContent: "flex-end" }}>
         <Icon name="match" size={44} color={colors.accent} weight="duotone" />
         <T weight="bold" style={{ color: "#fff", fontSize: 24, lineHeight: 38 }}>الملعب ينتظرك</T>
         <T style={{ color: "rgba(255,255,255,0.75)" }}>لا مباريات قادمة لك بعد. ابدأ واحدة وادعُ أصدقاءك، أو انضم إلى مباراة قريبة.</T>
