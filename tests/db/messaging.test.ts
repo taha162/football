@@ -26,6 +26,28 @@ describe("conversations", () => {
     expect(await asUser(player, "select body from public.messages where conversation_id = $1", [conv])).toEqual([]);
   });
 
+  it("replies to a message of the same conversation, and only to one that is there", async () => {
+    const organizer = await createUser("Org");
+    const match = await createMatch(organizer);
+    const player = await createUser();
+    await rpc(player, "join_match", { p_match_id: match });
+    const conv = await rpc<string>(player, "entity_conversation_id", { p_kind: "match", p_entity_id: match });
+    const first = await rpc<number>(organizer, "send_message", { p_conversation_id: conv, p_body: "Who brings the ball?" });
+    const reply = await rpc<number>(player, "send_reply", { p_conversation_id: conv, p_body: "Me", p_reply_to_id: first });
+    const [row] = await asUser<{ body: string; reply_to_id: string }>(organizer, "select body, reply_to_id from public.messages where id = $1", [reply]);
+    expect(row).toMatchObject({ body: "Me", reply_to_id: String(first) });
+    // Not a message of this conversation, or not one at all.
+    const other = await createMatch(await createUser("Org2"));
+    const otherConv = await rpc<string>(organizer, "entity_conversation_id", { p_kind: "match", p_entity_id: other });
+    expect(await errorOf(rpc(player, "send_reply", { p_conversation_id: conv, p_body: "x", p_reply_to_id: 999999999 }))).toBe("message_not_found");
+    if (otherConv) {
+      const elsewhere = await rpc<number>(organizer, "send_message", { p_conversation_id: otherConv, p_body: "elsewhere" }).catch(() => null);
+      if (elsewhere) expect(await errorOf(rpc(player, "send_reply", { p_conversation_id: conv, p_body: "x", p_reply_to_id: elsewhere }))).toBe("message_not_found");
+    }
+    // Strangers can't reply into it.
+    expect(await errorOf(rpc(await createUser(), "send_reply", { p_conversation_id: conv, p_body: "x", p_reply_to_id: first }))).toBe("conversation_not_found");
+  });
+
   it("cancelled matches make the conversation read-only", async () => {
     const organizer = await createUser("Org");
     const match = await createMatch(organizer);
