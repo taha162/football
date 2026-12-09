@@ -373,6 +373,68 @@ describe("booking deposits", () => {
     );
   });
 
+  it("lets owners set a card and a Zain Cash wallet with its QR, which makes a venue without instructions bookable", async () => {
+    const v = await createVenue({ payTo: null });
+    expect(await errorOf(book(await createUser(), v.field, localTime(3, 18), 60))).toBe("venue_deposit_not_set");
+    const qr = `${v.venue}/${crypto.randomUUID()}.png`;
+    // Only the venue's owners and managers may store its QR picture.
+    expect(await errorOf(asUser(await createUser(), "insert into storage.objects (bucket_id, name) values ('venue-deposit-qr', $1)", [qr]))).toMatch(/row-level security/);
+    await asUser(v.owner, "insert into storage.objects (bucket_id, name) values ('venue-deposit-qr', $1)", [qr]);
+    expect(
+      await errorOf(rpc(await createUser(), "set_venue_deposit_methods", { p_venue_id: v.venue, p_card_number: "1234 5678 9012" })),
+    ).toBe("forbidden");
+    expect(await errorOf(rpc(v.owner, "set_venue_deposit_methods", { p_venue_id: v.venue, p_card_number: "12" }))).toBe("invalid_card_number");
+    expect(await errorOf(rpc(v.owner, "set_venue_deposit_methods", { p_venue_id: v.venue, p_qr_path: `${v.venue}/${crypto.randomUUID()}.png` }))).toBe(
+      "invalid_image",
+    );
+    await rpc(v.owner, "set_venue_deposit_methods", {
+      p_venue_id: v.venue,
+      p_card_number: "9573 2898 25",
+      p_card_holder: "Ali",
+      p_zaincash_number: "0783 241 7131",
+      p_qr_path: qr,
+    });
+    const [row] = await admin<Record<string, string | null>>(
+      "select deposit_card_number, deposit_card_holder, deposit_zaincash_number, deposit_qr_path, deposit_instructions from public.venues where id = $1",
+      [v.venue],
+    );
+    expect(row).toMatchObject({ deposit_card_number: "9573289825", deposit_card_holder: "Ali", deposit_zaincash_number: "07832417131", deposit_qr_path: qr });
+    expect(row.deposit_instructions).toContain("9573289825");
+    expect((await book(await createUser(), v.field, localTime(3, 18), 60)).status).toBe("requested");
+    // Written instructions are never overwritten.
+    await rpc(v.owner, "set_venue_deposit_instructions", { p_venue_id: v.venue, p_instructions: "Pay at the desk" });
+    await rpc(v.owner, "set_venue_deposit_methods", { p_venue_id: v.venue, p_card_number: "111122223333" });
+    expect((await admin<{ deposit_instructions: string }>("select deposit_instructions from public.venues where id = $1", [v.venue]))[0].deposit_instructions).toBe(
+      "Pay at the desk",
+    );
+  });
+
+  it("takes the deposit with a screenshot of the transfer that only the customer and the venue's staff can open", async () => {
+    const customer = await createUser();
+    const r = await book(customer, fx.field, localTime(9, 16), 60);
+    const receipt = `${r.booking_id}/${crypto.randomUUID()}.jpg`;
+    const upload = (who: string, name = receipt) => asUser(who, "insert into storage.objects (bucket_id, name) values ('deposit-receipts', $1)", [name]);
+    expect(await errorOf(upload(await createUser()))).toMatch(/row-level security/);
+    expect(await errorOf(rpc(customer, "submit_booking_deposit", { p_booking_id: r.booking_id, p_receipt_path: receipt }))).toBe("invalid_image");
+    await upload(customer);
+    expect(await errorOf(rpc(await createUser(), "submit_booking_deposit", { p_booking_id: r.booking_id, p_receipt_path: receipt }))).toBe(
+      "booking_not_found",
+    );
+    await rpc(customer, "submit_booking_deposit", { p_booking_id: r.booking_id, p_receipt_path: receipt });
+    const [b] = await admin<{ deposit_status: string; deposit_receipt_path: string; deposit_reference: string }>(
+      "select deposit_status, deposit_receipt_path, deposit_reference from public.bookings where id = $1",
+      [r.booking_id],
+    );
+    expect(b).toMatchObject({ deposit_status: "reported", deposit_receipt_path: receipt });
+    expect(await notificationsOf(fx.owner, "booking_deposit_reported")).not.toHaveLength(0);
+    const see = (who: string) => asUser(who, "select name from storage.objects where bucket_id = 'deposit-receipts' and name = $1", [receipt]);
+    expect(await see(customer)).toHaveLength(1);
+    expect(await see(fx.owner)).toHaveLength(1);
+    expect(await see(await createUser())).toHaveLength(0);
+    // Once reported, no more uploads for it.
+    expect(await errorOf(upload(customer, `${r.booking_id}/${crypto.randomUUID()}.jpg`))).toMatch(/row-level security/);
+  });
+
   it("confirms the booking when venue staff record the deposit, and declines when it never came", async () => {
     const staff = await createUser("Desk");
     await rpc(fx.owner, "add_venue_staff", { p_venue_id: fx.venue, p_user_id: staff, p_role: "staff" });
