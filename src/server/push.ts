@@ -3,9 +3,10 @@ import { getTranslations } from "next-intl/server";
 import { formatDateTime } from "@/lib/format";
 import { logger } from "@/lib/log";
 import { notificationArgs, notificationHref } from "@/lib/notifications";
-import { apnsConfig, apnsSession, sendApns } from "@/lib/push/apns";
-import { fcmConfig, sendFcm } from "@/lib/push/fcm";
+import { apnsConfig, apnsSession, sendApns, sendApnsVoip } from "@/lib/push/apns";
+import { fcmConfig, sendFcm, sendFcmData } from "@/lib/push/fcm";
 import type { PushMessage, PushResult } from "@/lib/push/types";
+import { publicStorageUrl } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -17,9 +18,23 @@ import { createAdminClient } from "@/lib/supabase/admin";
  *
  * The texts are the bell's (notifications.*) and, for a message, the sender's
  * name with the message or what it carried, as in the list of conversations.
+ *
+ * A call (migration 0054) rings as the phone's own incoming call: a VoIP push
+ * to an iPhone's PushKit token ('ios_voip'), a data message to Android (the
+ * app's service shows the call screen). An iPhone without a PushKit token
+ * (an older app) gets an ordinary notification instead. When a call stops
+ * ringing, Android phones are told so ('call_end').
  */
 
-type Claimed = { kind: string; ref: string; user_id: string; devices: { token: string; platform: "android" | "ios" }[] | null };
+type Platform = "android" | "ios" | "ios_voip";
+type Claimed = { kind: string; ref: string; user_id: string; devices: { token: string; platform: Platform }[] | null };
+
+/** A call to ring: what the phone's call screen shows. */
+type CallPush = { id: string; callerId: string; caller: string; avatar: string | null; conversationId: string };
+type Outgoing = { alert: PushMessage } | { call: CallPush } | { callEnd: string } | null;
+
+/** A call rings for 45 seconds: one older than a minute isn't sent. */
+const CALL_FRESH_MS = 60_000;
 
 const LOCALE = "ar";
 
@@ -47,20 +62,60 @@ export async function drainPush(): Promise<{ sent: number; gone: number; failed:
     // Without the keys there is nothing to send with: what was claimed is dropped (the scheduled job keeps the queue empty).
     if (!fcm && !apns) continue;
     const messages = await render(service, batch);
-    const session = apns && batch.some((b) => b.devices?.some((d) => d.platform === "ios")) ? apnsSession(apns) : null;
+    const session = apns && batch.some((b) => b.devices?.some((d) => d.platform !== "android")) ? apnsSession(apns) : null;
     session?.on("error", () => undefined);
     const gone: string[] = [];
     const jobs: (() => Promise<void>)[] = [];
+    /** How [message] goes to [device], or null when it doesn't go to that kind of phone. */
+    const sender = (message: NonNullable<Outgoing>, device: { token: string; platform: Platform }, hasVoip: boolean): (() => Promise<PushResult>) | null => {
+      const { token, platform } = device;
+      if ("alert" in message) {
+        if (platform === "android" && fcm) return () => sendFcm(fcm, token, message.alert);
+        if (platform === "ios" && apns && session) return () => sendApns(apns, session, token, message.alert);
+        return null;
+      }
+      if ("call" in message) {
+        const call = message.call;
+        if (platform === "ios_voip" && apns && session) {
+          return () =>
+            sendApnsVoip(apns, session, token, {
+              id: call.id,
+              nameCaller: call.caller,
+              handle: call.caller,
+              avatar: call.avatar ?? "",
+              callerId: call.callerId,
+              conversationId: call.conversationId,
+            });
+        }
+        if (platform === "android" && fcm) {
+          return () =>
+            sendFcmData(
+              fcm,
+              token,
+              { type: "call", id: call.id, caller: call.caller, avatar: call.avatar ?? "", caller_id: call.callerId, conversation_id: call.conversationId },
+              45,
+            );
+        }
+        if (platform === "ios" && !hasVoip && apns && session) {
+          return () => sendApns(apns, session, token, { title: call.caller, body: "مكالمة صوتية واردة", href: `/messages/${call.conversationId}`, tag: `call:${call.id}` });
+        }
+        return null;
+      }
+      if (platform === "android" && fcm) return () => sendFcmData(fcm, token, { type: "call_end", id: message.callEnd }, 60);
+      return null;
+    };
     batch.forEach((item, i) => {
       const message = messages[i];
       if (!message) return;
-      for (const device of item.devices ?? []) {
+      const devices = item.devices ?? [];
+      const hasVoip = devices.some((d) => d.platform === "ios_voip");
+      for (const device of devices) {
+        const send = sender(message, device, hasVoip);
+        if (!send) continue;
         jobs.push(async () => {
           let result: PushResult = "failed";
           try {
-            if (device.platform === "android" && fcm) result = await sendFcm(fcm, device.token, message);
-            else if (device.platform === "ios" && apns && session) result = await sendApns(apns, session, device.token, message);
-            else return;
+            result = await send();
           } catch {
             result = "failed";
           }
@@ -79,7 +134,37 @@ export async function drainPush(): Promise<{ sent: number; gone: number; failed:
 }
 
 /** The text for each claimed item (null: nothing to send any more, e.g. the message was deleted). */
-async function render(service: NonNullable<ReturnType<typeof createAdminClient>>, batch: Claimed[]): Promise<(PushMessage | null)[]> {
+async function render(service: NonNullable<ReturnType<typeof createAdminClient>>, batch: Claimed[]): Promise<Outgoing[]> {
+  const [alerts, calls] = await Promise.all([renderAlerts(service, batch), renderCalls(service, batch)]);
+  return batch.map((item, i): Outgoing => {
+    if (item.kind === "call_end") return { callEnd: item.ref };
+    if (item.kind === "call") {
+      const call = calls.get(item.ref);
+      return call ? { call } : null;
+    }
+    const alert = alerts[i];
+    return alert ? { alert } : null;
+  });
+}
+
+/** The calls still ringing, with who calls. */
+async function renderCalls(service: NonNullable<ReturnType<typeof createAdminClient>>, batch: Claimed[]): Promise<Map<string, CallPush>> {
+  const ids = batch.filter((b) => b.kind === "call").map((b) => b.ref);
+  if (!ids.length) return new Map();
+  const { data: rows } = await service.from("calls").select("id, status, created_at, caller_id, conversation_id").in("id", ids);
+  const ringing = (rows ?? []).filter((r) => r.status === "ringing" && Date.now() - new Date(r.created_at).getTime() < CALL_FRESH_MS);
+  if (!ringing.length) return new Map();
+  const { data: callers } = await service.from("profiles").select("id, display_name, avatar_path").in("id", [...new Set(ringing.map((r) => r.caller_id))]);
+  const who = new Map((callers ?? []).map((p) => [p.id, p]));
+  return new Map(
+    ringing.map((r) => {
+      const p = who.get(r.caller_id);
+      return [r.id, { id: r.id, callerId: r.caller_id, caller: p?.display_name || "الملعب", avatar: publicStorageUrl("avatars", p?.avatar_path), conversationId: r.conversation_id }];
+    }),
+  );
+}
+
+async function renderAlerts(service: NonNullable<ReturnType<typeof createAdminClient>>, batch: Claimed[]): Promise<(PushMessage | null)[]> {
   const notificationIds = batch.filter((b) => b.kind === "notification").map((b) => b.ref);
   const messageIds = batch.filter((b) => b.kind === "message").map((b) => Number(b.ref)).filter(Number.isSafeInteger);
   const [n, m, app, { data: notifications }, { data: messages }] = await Promise.all([
@@ -110,6 +195,7 @@ async function render(service: NonNullable<ReturnType<typeof createAdminClient>>
   const fmt = (iso: string) => formatDateTime(iso, LOCALE, "Asia/Baghdad");
 
   return batch.map((item): PushMessage | null => {
+    if (item.kind === "call" || item.kind === "call_end") return null;
     if (item.kind === "notification") {
       const row = byNotification.get(item.ref);
       if (!row) return null;
