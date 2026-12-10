@@ -111,7 +111,9 @@ describe("phone notifications", () => {
       expect(await queued(caller)).toEqual([]);
       await rpc(caller, "end_call", { p_call_id: call, p_reason: "hangup" });
       // An iPhone woken by the call follows it itself: Apple allows a VoIP push only for a new call.
-      expect((await queued(callee)).map((q) => q.kind)).toEqual(callee === android ? ["call", "call_end"] : ["call"]);
+      // (A missed call also leaves its bell notification, queued as such.)
+      const calls = (await queued(callee)).map((q) => q.kind).filter((k) => k.startsWith("call"));
+      expect(calls).toEqual(callee === android ? ["call", "call_end"] : ["call"]);
     }
   });
 });
