@@ -311,6 +311,21 @@ test.describe("Native app: venues and admin", () => {
     expect((await (await request.post("/api/app/admin", { headers, data: { op: "delete_member", user_id: target.id, confirm: "no" } })).json()).field).toEqual({ name: "confirm", error: "delete_word" });
   });
 
+  test("reported media: a moderator sees a message's picture only once someone reported it", async ({ request }) => {
+    const [a, b, mod] = [await createAuthUser("Sender"), await createAuthUser("Receiver"), await createAuthUser("Moderator")];
+    await admin("insert into public.user_roles (user_id, role) values ($1, 'moderator')", [mod.id]);
+    const conv = await rpc<string>(a.id, "start_direct_conversation", { p_user_id: b.id });
+    const picture = `${conv}/${crypto.randomUUID()}.jpg`;
+    await admin("insert into storage.objects (bucket_id, name) values ('message-images', $1)", [picture]);
+    const id = await rpc<number>(a.id, "send_message", { p_conversation_id: conv, p_body: "", p_image_path: picture });
+    const headers = await as(request, mod.email);
+    const ask = async () => (await (await request.post("/api/app/reported-media", { headers, data: { message_ids: [id] } })).json()).media;
+    // Not reported: the conversation stays private to its members.
+    expect(await ask()).toEqual({});
+    await rpc(b.id, "create_report", { p_target_type: "message", p_target_id: String(id), p_category: "inappropriate_content" });
+    expect((await ask())[String(id)]?.image).toContain("/storage/v1/object/sign/message-images/");
+  });
+
   test("a call's connection servers: TURN only for someone on that call", async ({ request }) => {
     const [caller, callee, stranger] = [await createAuthUser("Caller"), await createAuthUser("Callee"), await createAuthUser("Listener")];
     const conv = await rpc<string>(caller.id, "start_direct_conversation", { p_user_id: callee.id });
