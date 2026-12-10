@@ -96,4 +96,23 @@ describe("phone notifications", () => {
     await admin("delete from auth.users where id = $1", [me]);
     expect(await admin("select 1 from public.push_devices where user_id = $1", [me])).toHaveLength(0);
   });
+
+  it("a call rings the callee's phone; when it stops ringing, Android phones are told so (0054)", async () => {
+    const [caller, android, iphone] = [await createUser("Caller"), await createUser("Android callee"), await createUser("iPhone callee")];
+    await rpc(android, "register_push_device", { p_token: token(), p_platform: "android" });
+    await rpc(iphone, "register_push_device", { p_token: token(), p_platform: "ios" });
+    await rpc(iphone, "register_push_device", { p_token: token(), p_platform: "ios_voip" });
+    expect(await admin("select platform from public.push_devices where user_id = $1 order by platform", [iphone])).toEqual([{ platform: "ios" }, { platform: "ios_voip" }]);
+
+    for (const callee of [android, iphone]) {
+      const conv = await rpc<string>(caller, "start_direct_conversation", { p_user_id: callee });
+      const call = await rpc<string>(caller, "start_call", { p_conversation_id: conv });
+      expect(await queued(callee)).toEqual([{ kind: "call", ref: call }]);
+      expect(await queued(caller)).toEqual([]);
+      await rpc(caller, "end_call", { p_call_id: call, p_reason: "hangup" });
+      // An iPhone woken by the call follows it itself: Apple allows a VoIP push only for a new call.
+      expect((await queued(callee)).map((q) => q.kind)).toEqual(callee === android ? ["call", "call_end"] : ["call"]);
+    }
+  });
 });
+

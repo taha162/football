@@ -54,16 +54,41 @@ export function apnsSession(c: ApnsConfig): ClientHttp2Session {
 }
 
 export function sendApns(c: ApnsConfig, session: ClientHttp2Session, token: string, message: PushMessage): Promise<PushResult> {
+  return post(
+    c,
+    session,
+    token,
+    { "apns-topic": c.bundleId, "apns-push-type": "alert", "apns-priority": "10", ...(message.tag ? { "apns-collapse-id": message.tag.slice(0, 64) } : {}) },
+    {
+      aps: { alert: { title: message.title, body: message.body }, sound: "default", ...(message.tag ? { "thread-id": message.tag } : {}) },
+      href: message.href,
+    },
+  );
+}
+
+/**
+ * A call for an iPhone's PushKit (VoIP) token: Apple wakes the app, which
+ * shows the phone's own incoming-call screen. Kept 30 seconds at most: a call
+ * that rang out is not worth waking anyone for.
+ */
+export function sendApnsVoip(c: ApnsConfig, session: ClientHttp2Session, token: string, payload: Record<string, unknown>): Promise<PushResult> {
+  return post(
+    c,
+    session,
+    token,
+    { "apns-topic": `${c.bundleId}.voip`, "apns-push-type": "voip", "apns-priority": "10", "apns-expiration": String(Math.floor(Date.now() / 1000) + 30) },
+    payload,
+  );
+}
+
+function post(c: ApnsConfig, session: ClientHttp2Session, token: string, headers: Record<string, string>, payload: unknown): Promise<PushResult> {
   return new Promise((resolve) => {
     if (!/^[0-9a-fA-F]{16,200}$/.test(token)) return resolve("gone");
     const req = session.request({
       ":method": "POST",
       ":path": `/3/device/${token}`,
       authorization: `bearer ${providerToken(c)}`,
-      "apns-topic": c.bundleId,
-      "apns-push-type": "alert",
-      "apns-priority": "10",
-      ...(message.tag ? { "apns-collapse-id": message.tag.slice(0, 64) } : {}),
+      ...headers,
     });
     let status = 0;
     let body = "";
@@ -71,8 +96,8 @@ export function sendApns(c: ApnsConfig, session: ClientHttp2Session, token: stri
       req.close();
       resolve("failed");
     });
-    req.on("response", (headers) => {
-      status = Number(headers[":status"]);
+    req.on("response", (h) => {
+      status = Number(h[":status"]);
     });
     req.setEncoding("utf8");
     req.on("data", (chunk: string) => {
@@ -85,11 +110,6 @@ export function sendApns(c: ApnsConfig, session: ClientHttp2Session, token: stri
       resolve("failed");
     });
     req.on("error", () => resolve("failed"));
-    req.end(
-      JSON.stringify({
-        aps: { alert: { title: message.title, body: message.body }, sound: "default", ...(message.tag ? { "thread-id": message.tag } : {}) },
-        href: message.href,
-      }),
-    );
+    req.end(JSON.stringify(payload));
   });
 }

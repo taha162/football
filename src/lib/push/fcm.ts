@@ -72,3 +72,22 @@ export async function sendFcm(sa: ServiceAccount, token: string, message: PushMe
   if (res.status === 401) access = null;
   return "failed";
 }
+
+/**
+ * A data message of high priority (no notification of its own): the app's
+ * own service shows it, as Android's incoming-call screen for a call. Kept
+ * [ttlSeconds] at most.
+ */
+export async function sendFcmData(sa: ServiceAccount, token: string, data: Record<string, string>, ttlSeconds = 60): Promise<PushResult> {
+  const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await accessToken(sa)}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ message: { token, data, android: { priority: "HIGH", ttl: `${ttlSeconds}s` } } }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (res.ok) return "sent";
+  const text = await res.text().catch(() => "");
+  if (res.status === 404 || /UNREGISTERED|registration token/i.test(text)) return "gone";
+  if (res.status === 401) access = null;
+  return "failed";
+}

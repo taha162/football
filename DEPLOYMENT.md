@@ -714,6 +714,13 @@ select vault.create_secret('<قيمة CRON_SECRET>', 'push_secret');
 - **قالب «Reset Password»:** في Authentication ← Emails ← Templates ← Reset Password، الصق محتوى `supabase/templates/recovery.html` الجديد. صار يحمل رمزاً، إلى جانب الرابط، لمن يستعيد كلمة المرور من التطبيق.
 - **لا ملفات قاعدة بيانات جديدة.**
 
+## 25) تحديث 10 ديسمبر: المكالمات ترنّ والتطبيق مغلق
+
+- **ملف قاعدة البيانات:** `supabase/migrations/20261210000054_call_push.sql` (بعد 0051). يُشغَّل في Supabase SQL Editor، ويمكن تشغيله مرتين بلا ضرر.
+- **آيفون:** مفتاح APNs نفسه (`APNS_KEY`، `APNS_KEY_ID`، `APNS_TEAM_ID`) يكفي لإشعارات المكالمات (VoIP)، فلا مفتاح جديد. موضوعها `APNS_BUNDLE_ID` مضافاً إليه `.voip` تلقائياً.
+- **أندرويد:** حساب Firebase نفسه (`FIREBASE_SERVICE_ACCOUNT`).
+- **يرنّ فوراً** حين يطلب المتصل خوادم الاتصال، وحين يستطيع Supabase إيقاظ الموقع (القسم 22).
+
 ## قائمة التحقق قبل الإطلاق
 
 - [ ] الـ migrations مطبّقة، و `/api/health` يُرجع `ok`
