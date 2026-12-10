@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * The phone app's reports page: the picture, voice note or video of reported
- * messages, as the site's admin/reports shows them. Moderators aren't members
+ * messages, as the site's admin/reports shows them. Ids that no report names
+ * are ignored. Moderators aren't members
  * of the conversation, so the paths are read with the server key, only for a
  * moderator or admin; the signed links are made with the moderator's own
  * session, which the storage policies allow for moderators only.
@@ -25,7 +26,16 @@ export async function POST(request: NextRequest) {
     .slice(0, 100);
   const admin = createAdminClient();
   if (!ids.length || !admin) return NextResponse.json({ ok: true, media: {} });
-  const { data: rows } = await admin.from("messages").select("*").in("id", ids);
+  // Only messages someone reported: a moderator is not a member of the
+  // conversation, so any other message's media stays private to its members.
+  const { data: reports } = await admin
+    .from("reports")
+    .select("target_id")
+    .eq("target_type", "message")
+    .in("target_id", ids.map(String));
+  const reported = [...new Set((reports ?? []).map((r) => Number(r.target_id)))].filter((x) => ids.includes(x));
+  if (!reported.length) return NextResponse.json({ ok: true, media: {} });
+  const { data: rows } = await admin.from("messages").select("*").in("id", reported);
   const media: Record<string, { image?: string; voice?: string; video?: string }> = {};
   const sign = async (bucket: string, path: string | null | undefined) => (path ? (await member.supabase.storage.from(bucket).createSignedUrl(path, 3600)).data?.signedUrl : undefined);
   for (const m of rows ?? []) {
