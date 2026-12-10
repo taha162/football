@@ -711,6 +711,7 @@
     "booking_awaiting_deposit": "{user_name} booked {venue_name} for {starts_at}. The time is held while they send the deposit.",
     "booking_deposit_reported": "{user_name} says the deposit for {starts_at} at {venue_name} is sent. Check it and confirm the booking.",
     "booking_deposit_expired": "Your booking at {venue_name} for {starts_at} was released: the deposit wasn't confirmed in time.{refund, select, yes { The venue owes you the deposit back.} other {}}",
+    "booking_deposit_due": "Pay the deposit for {venue_name} for {match_title} before {pay_by_at}, or the match will be cancelled.",
     "booking_deposit_refund_due": "The booking at {venue_name} for {starts_at} reached its time without the deposit being checked, so it must be returned to the customer.",
     "booking_cancelled_refund": "{venue_name} cancelled your booking on {starts_at}. The venue will return your deposit.",
     "booking_deposit_refunded": "{venue_name} has returned your deposit for the booking on {starts_at}.",

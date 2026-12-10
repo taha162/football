@@ -65,6 +65,9 @@ export async function GET(request: NextRequest) {
     if (removeError) logger.error("cron_orphan_videos_remove_failed", { message: removeError.message.slice(0, 120) });
     else videosRemoved += chunk.length;
   }
+  // Matches at a venue 6 hours away, not full, deposit unpaid: asked for it now (…0055; missing before that runs).
+  const { data: deposits, error: depositsError } = await admin.rpc("match_deposit_jobs");
+  if (depositsError && depositsError.code !== "PGRST202") logger.error("cron_match_deposits_failed", { code: depositsError.code });
   // Phone notifications still waiting (the database's wake-up isn't set, or failed): migration 0051.
   const push = await drainPush().catch((e: unknown) => {
     logger.error("cron_push_failed", { message: e instanceof Error ? e.message : "unknown" });
@@ -75,6 +78,7 @@ export async function GET(request: NextRequest) {
     ...((cleanup as Record<string, unknown>) ?? {}),
     ...((calls as Record<string, unknown>) ?? {}),
     ...((waCleanup as Record<string, unknown>) ?? {}),
+    ...((deposits as Record<string, unknown>) ?? {}),
     ...(retention ? { retention } : {}),
     ...(videosRemoved ? { videos_removed: videosRemoved } : {}),
     ...(whatsapp ? { whatsapp } : {}),

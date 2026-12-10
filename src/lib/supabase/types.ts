@@ -1846,6 +1846,9 @@ isOneToOne: true
 "my_presence_hidden":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"match_deposit_jobs":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "orphan_message_videos":
 { Args: { "p_limit"?: number }; Returns: string[]
                            },
@@ -1921,6 +1924,9 @@ isOneToOne: true
                            },
 "request_booking":
 { Args: { "p_duration_minutes": number,"p_field_id": string,"p_match_id"?: string,"p_note"?: string,"p_start_local": string }; Returns: Json
+                           },
+"request_match_booking":
+{ Args: { "p_match_id": string }; Returns: Json
                            },
 "request_to_join_team":
 { Args: { "p_message"?: string,"p_position"?: Database["public"]['Enums']["player_position"],"p_recruitment_id"?: string,"p_team_id": string }; Returns: string
