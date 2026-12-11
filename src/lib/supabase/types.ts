@@ -25,6 +25,19 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"home_banners": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"image_path": string,"is_active": boolean,"link": string | null,"position": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"image_path": string,"is_active"?: boolean,"link"?: string | null,"position"?: number
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"image_path"?: string,"is_active"?: boolean,"link"?: string | null,"position"?: number
+                  }
+                  Relationships: [
+                  ]
                 },"audit_logs": {
                   Row: {
                     "action": string,"actor_id": string | null,"created_at": string,"details": NonNullable<Json>,"entity_id": string | null,"entity_type": string,"id": number
@@ -1614,6 +1627,27 @@ isOneToOne: true
                            },
 "admin_update_report":
 { Args: { "p_note"?: string,"p_report_id": string,"p_status": Database["public"]['Enums']["report_status"] }; Returns: undefined
+                           },
+"admin_add_home_banner":
+{ Args: { "p_image_path": string,"p_link"?: string }; Returns: string
+                           },
+"admin_update_home_banner":
+{ Args: { "p_id": string,"p_link": string,"p_is_active": boolean }; Returns: undefined
+                           },
+"admin_delete_home_banner":
+{ Args: { "p_id": string }; Returns: string
+                           },
+"admin_order_home_banners":
+{ Args: { "p_ids": string[] }; Returns: undefined
+                           },
+"admin_set_app_update":
+{ Args: { "p_active": boolean,"p_build": number,"p_title": string,"p_body": string,"p_android_url": string,"p_ios_url": string }; Returns: undefined
+                           },
+"match_invite_code":
+{ Args: { "p_match_id": string,"p_reset"?: boolean }; Returns: string
+                           },
+"accept_match_invite_link":
+{ Args: { "p_match_id": string,"p_code": string }; Returns: string
                            },
 "admin_update_setting":
 { Args: { "p_key": string,"p_value": Json }; Returns: undefined
