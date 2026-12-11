@@ -21,10 +21,15 @@ create table if not exists public.home_banners (
   created_at timestamptz not null default now()
 );
 create index if not exists home_banners_order on public.home_banners (position, created_at) where is_active;
+create index if not exists home_banners_created_by on public.home_banners (created_by);
 
 alter table public.home_banners enable row level security;
 drop policy if exists home_banners_read on public.home_banners;
 create policy home_banners_read on public.home_banners for select using (is_active or private.is_admin());
+-- Two-step verification, as on every table (0027).
+drop policy if exists second_factor on public.home_banners;
+create policy second_factor on public.home_banners as restrictive for all to authenticated
+  using ((select private.mfa_satisfied())) with check ((select private.mfa_satisfied()));
 grant select on public.home_banners to anon, authenticated;
 
 -- The pictures: public to read, written by admins only.
@@ -133,7 +138,8 @@ begin
   if char_length(coalesce(p_title, '')) > 80 or char_length(coalesce(p_body, '')) > 600 then
     raise exception 'invalid_setting_value' using errcode = '22023';
   end if;
-  if coalesce(p_android_url, '') !~ '^(https://[^[:space:]]{1,490})?$' or coalesce(p_ios_url, '') !~ '^(https://[^[:space:]]{1,490})?$' then
+  if coalesce(p_android_url, '') !~ '^(https://[^[:space:]]+)?$' or coalesce(p_ios_url, '') !~ '^(https://[^[:space:]]+)?$'
+     or char_length(coalesce(p_android_url, '')) > 500 or char_length(coalesce(p_ios_url, '')) > 500 then
     raise exception 'invalid_url' using errcode = '22023';
   end if;
   if p_active and btrim(coalesce(p_title, '')) = '' then
@@ -162,7 +168,10 @@ create table if not exists public.match_invite_links (
   created_at timestamptz not null default now()
 );
 alter table public.match_invite_links enable row level security;
--- No policy: read and written through the functions below only.
+-- No policy to read or write: through the functions below only.
+drop policy if exists second_factor on public.match_invite_links;
+create policy second_factor on public.match_invite_links as restrictive for all to authenticated
+  using ((select private.mfa_satisfied())) with check ((select private.mfa_satisfied()));
 
 -- The organizer's link code (made the first time; a new one with p_reset,
 -- which ends the old link).
