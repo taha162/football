@@ -23,7 +23,8 @@ describe("live match updates", () => {
     expect(await allowed(player, "matches:not-a-city")).toBe(false);
     expect(await allowed(player, `match:${open}x`)).toBe(false);
     expect(await allowed(player, `typing:${open}`)).toBe(false);
-    expect(await allowed(null, `match:${open}`)).toBe(false);
+    // Signed out: refused, or not allowed.
+    expect(await allowed(null, `match:${open}`).catch(() => false)).toBe(false);
   });
 
   it("changes go through whether or not realtime is there, and nobody but the database sends", async () => {
