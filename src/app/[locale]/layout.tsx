@@ -13,6 +13,7 @@ import { CallProvider } from "@/components/calls/call-provider";
 import { LiveRefresh } from "@/components/layout/live-refresh";
 import { NativePush } from "@/components/layout/native-push";
 import { MobileNav } from "@/components/layout/mobile-nav";
+import { OpenInApp } from "@/components/layout/open-in-app";
 import { IntlProvider } from "@/components/layout/intl-provider";
 import { getCurrentUser } from "@/lib/auth";
 import { getLiveCheckSeconds, getUnreadCounts } from "@/server/reference";
@@ -132,6 +133,8 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
               <SiteFooter />
             </LandingOnly>
             <MobileNav signedIn={Boolean(user)} unreadMessages={user ? (await getUnreadCounts(user.id)).messages : 0} />
+            {/* A shared venue, match or tournament opens in the phone app (the Flutter app). */}
+            {app ? null : <OpenInApp />}
           </CallProvider>
           {/* Pages stay up to date without reloading: news arrives live, and open pages check every so often (live.check_seconds). */}
           {user ? <LiveRefresh userId={user.id} checkSeconds={await getLiveCheckSeconds()} /> : null}
