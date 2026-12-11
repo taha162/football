@@ -514,7 +514,10 @@
     "no_email_change": "There's no e-mail change waiting for a code.",
     "password_check_required": "Enter your password again, then try again.",
     "admin_account": "You are an admin of the site: ask for the admin role to be removed first.",
-    "owns_venue": "You own a venue: hand its ownership over first."
+    "owns_venue": "You own a venue: hand its ownership over first.",
+    "banner_limit": "Up to 10 banners.",
+    "banner_not_found": "Banner not found.",
+    "invite_link_invalid": "This invite link is invalid or has ended."
   },
   "validation": {
     "invalid": "Invalid value.",
@@ -659,7 +662,11 @@
     "email_changed": "Your e-mail is changed.",
     "group_photo_updated": "Group photo saved.",
     "group_photo_removed": "Group photo removed.",
-    "privacy_saved": "Privacy settings saved."
+    "privacy_saved": "Privacy settings saved.",
+    "banner_added": "Banner added.",
+    "banner_saved": "Banner saved.",
+    "banner_deleted": "Banner deleted.",
+    "app_update_saved": "Update notice saved."
   },
   "notifications": {
     "generic": "You have a new update.",
@@ -1413,7 +1420,8 @@
       "bookings": "Bookings",
       "audit": "Audit log",
       "settings": "Settings",
-      "promotions": "Promotions"
+      "promotions": "Promotions",
+      "app": "App"
     },
     "stats": {
       "users": "Users",
@@ -1708,7 +1716,37 @@
     "promoStop": "Stop campaign",
     "promoStopTitle": "Stop this campaign?",
     "promoStopBody": "The remaining messages ({waiting}) won't be sent. What was sent can't be recalled.",
-    "reportedVideo": "The video in the reported message"
+    "reportedVideo": "The video in the reported message",
+    "app": {
+      "title": "App",
+      "description": "What the phone app shows: the home banners and the update notice.",
+      "needsMigration": "Run database update 0058 for these settings.",
+      "banners": "Home banners",
+      "bannersHint": "Pictures of 1200×600 (2:1), up to 10. They turn by themselves and can be swiped. The link is a page of the app (/venues/…, /matches/…) or a web address starting with https://.",
+      "shown": "Shown",
+      "hidden": "Hidden",
+      "link": "Link",
+      "linkHint": "Optional: /venues/… or https://…",
+      "show": "Shown in the app",
+      "save": "Save",
+      "up": "Move up",
+      "down": "Move down",
+      "delete": "Delete",
+      "deleteTitle": "Delete this banner?",
+      "image": "Picture",
+      "imageHint": "JPG, PNG or WebP, 1200×600.",
+      "add": "Add a banner",
+      "full": "You have 10 banners: delete one to add another.",
+      "update": "Update notice",
+      "updateHint": "Shown when the app opens, to anyone whose build number is below the one here. “Remind me later” hides it until the next day.",
+      "updateActive": "Show the update notice",
+      "build": "Build number required",
+      "buildHint": "The new version's build number (shown in the app's settings).",
+      "updateTitle": "Title",
+      "updateBody": "What's new",
+      "androidUrl": "Update link for Android",
+      "iosUrl": "Update link for iPhone"
+    }
   },
   "teams": {
     "title": "Teams",

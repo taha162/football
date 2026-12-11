@@ -32,7 +32,10 @@ export function OpenInApp() {
   useEffect(() => {
     const { pathname, search, href, origin } = window.location;
     if (!SHARED.test(pathname) || new URLSearchParams(search).has("web")) return;
-    const to = encodeURIComponent(pathname.replace(/^\/(ar|en)(?=\/)/, ""));
+    // A match's invite link keeps its code: the app accepts it (migration 0058).
+    const invite = new URLSearchParams(search).get("invite");
+    const path = pathname.replace(/^\/(ar|en)(?=\/)/, "") + (invite && /^[0-9a-f]{32}$/.test(invite) ? `?invite=${invite}` : "");
+    const to = encodeURIComponent(path);
     let outside = true;
     try {
       outside = !document.referrer || new URL(document.referrer).origin !== origin;
