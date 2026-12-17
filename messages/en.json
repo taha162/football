@@ -106,6 +106,8 @@
     "acceptTerms": "I accept the <terms>terms of use</terms> and <privacy>privacy policy</privacy>.",
     "linkInvalid": "That link is invalid or has expired. Please try again.",
     "sessionExpired": "Your session ended, so please sign in again. For your safety, signing in lasts 30 days, or a week without use.",
+    "accountSuspendedByAdmin": "An admin suspended your account, so you were signed out. If this is a mistake, write to us from the contact page.",
+    "accountDeletedByAdmin": "An admin deleted your account, so you were signed out.",
     "verifyEmailTitle": "Enter your code",
     "verifyEmailSubtitle": "We sent a verification code to <email></email>. Enter it here to activate your account.",
     "code": "Verification code",

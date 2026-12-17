@@ -19,6 +19,7 @@ import { buttonClass } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import { Alert, Badge, Card, CardBody, Container, DefinitionList, Section } from "@/components/ui/primitives";
 import { LinkButton } from "@/components/ui/link-button";
+import { LiveTopics } from "@/components/layout/live-topics";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/tournaments/[id]">): Promise<Metadata> {
   const t = await getTournament((await params).id);
@@ -55,6 +56,8 @@ export default async function TournamentPage({ params }: PageProps<"/[locale]/to
 
   return (
     <Container className="py-8">
+      {/* Live: the page reads itself again the moment its tournament changes (migration 0059). */}
+      {user ? <LiveTopics userId={user.id} topics={[`tournament:${id}`]} /> : null}
       {tournament.is_hidden ? <Alert tone="warning" className="mb-4" title={t("hidden")}>{tournament.hidden_reason}</Alert> : null}
       <div className="reveal-children mb-8 flex flex-col gap-3">
         <div className="flex flex-wrap gap-1.5">

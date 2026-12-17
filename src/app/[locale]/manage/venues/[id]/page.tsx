@@ -37,6 +37,7 @@ import { Checkbox, ChoiceChips, Input, Select, Textarea, controlProps } from "@/
 import { Alert, Badge, Card, CardBody, Container, PageHeader, Section, Stat } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { LinkButton } from "@/components/ui/link-button";
+import { LiveTopics } from "@/components/layout/live-topics";
 
 const TABS = ["bookings", "fields", "hours", "profile", "staff", "reports"] as const;
 type Tab = (typeof TABS)[number];
@@ -69,6 +70,8 @@ export default async function ManageVenuePage({ params, searchParams }: PageProp
 
   return (
     <Container className="flex flex-col gap-6 py-10">
+      {/* Live: the page reads itself again the moment its venue changes (migration 0059). */}
+      {user ? <LiveTopics userId={user.id} topics={[`venue:${id}`]} /> : null}
       <PageHeader
         eyebrow={role ? t(`role.${role}`) : t("role.platform")}
         title={venue.name}

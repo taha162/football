@@ -19,6 +19,7 @@ import { StorageImage } from "@/components/ui/avatar";
 import { buttonClass } from "@/components/ui/button";
 import { Alert, Badge, Card, CardBody, Container, Section } from "@/components/ui/primitives";
 import { ExternalLinkButton, LinkButton } from "@/components/ui/link-button";
+import { LiveTopics } from "@/components/layout/live-topics";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/venues/[id]">): Promise<Metadata> {
   const v = await getVenue((await params).id);
@@ -53,6 +54,8 @@ export default async function VenuePage({ params }: PageProps<"/[locale]/venues/
 
   return (
     <Container className="py-8">
+      {/* Live: the page reads itself again the moment its venue changes (migration 0059). */}
+      {user ? <LiveTopics userId={user.id} topics={[`venue:${id}`]} /> : null}
       {venue.is_hidden ? <Alert tone="warning" className="mb-4" title={t("hidden")}>{venue.hidden_reason}</Alert> : null}
       <div className="reveal relative mb-6 aspect-[21/8] overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface-3">
         {/* The cover is the page's largest element (its LCP). On a slow phone connection it shares the line with the
