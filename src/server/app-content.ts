@@ -1,11 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { bool, dbErrorCode, fail, ok, str, zodFieldErrors, type ActionState } from "@/lib/actions";
+import { buildOfVersion } from "@/lib/app-version";
 import { logger } from "@/lib/log";
 import { inspectImage, randomFileName, UPLOAD_CACHE_SECONDS } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
+import { drainPush, pushEnabled } from "@/server/push";
 
 /**
  * What the phone app shows from the admins (migration 0058): the home
@@ -23,7 +26,8 @@ const link = z
   .string()
   .trim()
   .max(500, "too_long")
-  .refine((v) => v === "" || /^https:\/\/[^\s]+$/.test(v) || /^\/[A-Za-z0-9/_?=&.-]*$/.test(v), "invalid_link");
+  // Not "//…": that is another site.
+  .refine((v) => v === "" || /^https:\/\/[^\s]+$/.test(v) || /^\/(?!\/)[A-Za-z0-9/_?=&.-]*$/.test(v), "invalid_link");
 
 export async function addBannerAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const parsed = link.safeParse(str(fd, "link") ?? "");
@@ -97,14 +101,24 @@ export async function saveAppUpdateAction(_: ActionState, fd: FormData): Promise
     .refine((v) => v === "" || /^https:\/\/[^\s]+$/.test(v), "invalid_link");
   const parsed = z
     .object({
-      build: z.coerce.number().int().min(0, "invalid").max(1_000_000, "invalid"),
+      // The new version as the app shows it (1.0.1), or a build number as before.
+      build: z
+        .string()
+        .trim()
+        .transform((v) => buildOfVersion(v) ?? (/^\d{1,10}$/.test(v) ? Number(v) : NaN))
+        .refine((n) => Number.isInteger(n) && n >= 0 && n <= 2_000_000_000, "invalid_version"),
       title: z.string().trim().max(80, "too_long"),
       body: z.string().trim().max(600, "too_long"),
       android_url: url,
       ios_url: url,
     })
-    .safeParse({ build: str(fd, "build") ?? "0", title: str(fd, "title") ?? "", body: str(fd, "body") ?? "", android_url: str(fd, "android_url") ?? "", ios_url: str(fd, "ios_url") ?? "" });
-  if (!parsed.success) return fail("validation", zodFieldErrors(parsed.error));
+    .safeParse({ build: str(fd, "version") ?? str(fd, "build") ?? "0", title: str(fd, "title") ?? "", body: str(fd, "body") ?? "", android_url: str(fd, "android_url") ?? "", ios_url: str(fd, "ios_url") ?? "" });
+  if (!parsed.success) {
+    const errors = zodFieldErrors(parsed.error);
+    // The form's field is «version» (a build number still works there).
+    if (errors.build) errors.version = errors.build;
+    return fail("validation", errors);
+  }
   const active = bool(fd, "active");
   if (active && !parsed.data.title) return fail("validation", { title: "required" });
   const supabase = await createClient();
@@ -119,4 +133,51 @@ export async function saveAppUpdateAction(_: ActionState, fd: FormData): Promise
   if (error) return fail(dbErrorCode(error, "admin_set_app_update"));
   revalidatePath(PAGE, "page");
   return ok("app_update_saved");
+}
+
+const BROADCASTS = "broadcasts";
+
+/**
+ * A notification to every active member (migration 0062): a title, a text,
+ * an optional picture and an optional link (a page of the app or a web
+ * address). Sent once the admin ticks that it goes to everyone; the bell has
+ * it at once, phones get it as the queue is sent.
+ */
+export async function sendBroadcastAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const parsed = z
+    .object({
+      title: z.string().trim().min(1, "required").max(80, "too_long"),
+      body: z.string().trim().min(1, "required").max(500, "too_long"),
+      link,
+    })
+    .safeParse({ title: str(fd, "title") ?? "", body: str(fd, "body") ?? "", link: str(fd, "link") ?? "" });
+  if (!parsed.success) return fail("validation", zodFieldErrors(parsed.error));
+  if (!bool(fd, "confirm")) return fail("validation", { confirm: "required" });
+  const supabase = await createClient();
+  let path: string | null = null;
+  const file = fd.get("image");
+  if (file instanceof File && file.size > 0) {
+    const img = await inspectImage(file);
+    if (!img.ok) return fail("validation", { image: img.error });
+    path = randomFileName(img.ext);
+    const { error: upError } = await supabase.storage.from(BROADCASTS).upload(path, img.bytes, { cacheControl: UPLOAD_CACHE_SECONDS, contentType: img.mime, upsert: false });
+    if (upError) {
+      logger.warn("broadcast_upload_failed", { message: upError.message.slice(0, 120) });
+      return fail("upload_failed");
+    }
+  }
+  const { data, error } = await supabase.rpc("admin_send_broadcast", {
+    p_title: parsed.data.title,
+    p_body: parsed.data.body,
+    p_image_path: path ?? undefined,
+    p_link: parsed.data.link || undefined,
+  });
+  if (error) {
+    if (path) await supabase.storage.from(BROADCASTS).remove([path]);
+    return fail(dbErrorCode(error, "admin_send_broadcast"));
+  }
+  // To the phones now (the database also wakes the site for it).
+  if (pushEnabled()) after(() => drainPush().then(() => undefined));
+  revalidatePath(PAGE, "page");
+  return ok("broadcast_sent", { recipients: data });
 }

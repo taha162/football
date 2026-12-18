@@ -6,6 +6,8 @@ export interface PushMessage {
   href: string;
   /** Notifications with the same tag replace each other (one per conversation). */
   tag?: string;
+  /** A picture shown large under the text (an https address): the admins' notifications to everyone. */
+  image?: string;
 }
 
 /** What the push service said about the phone. "gone": it no longer exists or left the app; forget it. */

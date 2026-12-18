@@ -519,7 +519,9 @@
     "owns_venue": "You own a venue: hand its ownership over first.",
     "banner_limit": "Up to 10 banners.",
     "banner_not_found": "Banner not found.",
-    "invite_link_invalid": "This invite link is invalid or has ended."
+    "invite_link_invalid": "This invite link is invalid or has ended.",
+    "invalid_broadcast": "Write a title (up to 80 characters) and a text (up to 500).",
+    "invalid_version": "Write the version like this: 1.0.1"
   },
   "validation": {
     "invalid": "Invalid value.",
@@ -669,7 +671,8 @@
     "banner_added": "Banner added.",
     "banner_saved": "Banner saved.",
     "banner_deleted": "Banner deleted.",
-    "app_update_saved": "Update notice saved."
+    "app_update_saved": "Update notice saved.",
+    "broadcast_sent": "The notification went to every member."
   },
   "notifications": {
     "generic": "You have a new update.",
@@ -733,7 +736,8 @@
     "group_added": "{by_name} added you to the group “{group_name}”.",
     "phone_changed": "Your account was linked to a new phone number ending in {phone_end}. If this wasn't you, change your password now.",
     "email_changed": "Your account e-mail was changed to {email_hint}. If this wasn't you, change your password now.",
-    "push_test": "Test notification: Al-Malab's notifications reach your phone."
+    "push_test": "Test notification: Al-Malab's notifications reach your phone.",
+    "broadcast": "{title}: {body}"
   },
   "notificationTypes": {
     "match_participant_joined": "Someone joins my match",
@@ -1727,7 +1731,7 @@
     "reportedVideo": "The video in the reported message",
     "app": {
       "title": "App",
-      "description": "What the phone app shows: the home banners and the update notice.",
+      "description": "What the phone app shows: a notification to everyone, the home screen banners and the update notice.",
       "needsMigration": "Run database update 0058 for these settings.",
       "banners": "Home banners",
       "bannersHint": "Pictures of 1200×600 (2:1), up to 10. They turn by themselves and can be swiped. The link is a page of the app (/venues/…, /matches/…) or a web address starting with https://.",
@@ -1753,7 +1757,20 @@
       "updateTitle": "Title",
       "updateBody": "What's new",
       "androidUrl": "Update link for Android",
-      "iosUrl": "Update link for iPhone"
+      "iosUrl": "Update link for iPhone",
+      "broadcast": "Notify everyone",
+      "broadcastHint": "Reaches every member in the bell and on their phones, with your title, text and picture. It can’t be taken back once sent.",
+      "broadcastTitle": "Title",
+      "broadcastBody": "Text",
+      "broadcastImage": "Picture (optional)",
+      "broadcastImageHint": "JPG, PNG or WebP. Shown large under the text on the phone.",
+      "broadcastLink": "Link when tapped (optional)",
+      "broadcastConfirm": "Send it to every member now",
+      "broadcastSend": "Send notification",
+      "broadcastRecent": "Sent recently",
+      "broadcastRecipients": "Reached {count} members",
+      "version": "New version",
+      "versionHint": "For example 1.0.1: the notice shows to anyone on an older version."
     }
   },
   "teams": {

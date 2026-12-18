@@ -15,7 +15,16 @@ const VENUE_STAFF_BOOKING_TYPES = new Set([
   "booking_deposit_refund_due",
 ]);
 
+/** The admins' link on a notification to everyone (0062): a page of the site, or a web address. */
+function broadcastLink(p: NotificationPayload): string {
+  const link = str(p.link);
+  // A page of the site ("/…", never "//…", which is another site), or a web address.
+  if (/^\/(?!\/)[A-Za-z0-9/_?=&.-]*$/.test(link) || /^https:\/\/[^\s]+$/.test(link)) return link;
+  return "/notifications";
+}
+
 export function notificationHref(type: string, p: NotificationPayload): string {
+  if (type === "broadcast") return broadcastLink(p);
   // Friend requests and their answers (migration 0042).
   if (type === "friend_request" || type === "friend_accepted") return "/friends";
   // The account's number or e-mail changed (migration 0047): where to check, or change it back.

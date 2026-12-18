@@ -1,8 +1,9 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { logger } from "@/lib/log";
 import { API_LIMITS, hit, limitAddress, tooManyRequests } from "@/lib/rate-limit";
 import { sessionTooOld } from "@/lib/session-policy";
 import { createClient } from "@/lib/supabase/server";
+import { registerPushWakeup } from "@/server/push-wakeup";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,9 @@ const none = (status: number) => NextResponse.json({ access_token: null }, { sta
  * answer anyway.
  */
 export async function GET(request: NextRequest) {
+  // Soon after a deploy, the database learns where to wake this site for
+  // phone notifications (once per server instance; production only, 0062).
+  after(() => registerPushWakeup());
   const from = request.headers.get("sec-fetch-site");
   if (from && from !== "same-origin") return none(403);
   const limit = hit(API_LIMITS.session, limitAddress(request.headers));
