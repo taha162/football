@@ -2197,6 +2197,14 @@ isOneToOne: true
 "wa_bot_unsubscribe":
 { Args: { "p_phone": string }; Returns: Json
                            },
+"wa_bot_state_get":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "data": string,"updated_at": string
+            }[]
+                           },
+"wa_bot_state_put":
+{ Args: { "p_data": string }; Returns: string
+                           },
 "wa_outbox_claim":
 { Args: { "p_limit"?: number }; Returns: {
               "body": string,"campaign_body": string,"campaign_image": string,"campaign_link": string,"campaign_place": Json,"id": string,"kind": Database["public"]['Enums']["outbound_kind"],"payload": Json,"phone": string,"recipient_name": string
