@@ -18,4 +18,6 @@ COPY src ./src
 
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD wget -qO- "http://127.0.0.1:${PORT}/healthz" >/dev/null || exit 1
+# Starts as root only to hand /data to "node", then runs as that user (src/start.mjs drops root before the bot starts).
+# nosemgrep
 CMD ["node", "src/start.mjs"]

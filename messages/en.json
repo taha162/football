@@ -78,7 +78,7 @@
   "auth": {
     "email": "Email",
     "password": "Password",
-    "passwordHint": "At least 8 characters.",
+    "passwordHint": "At least 8 characters. Best: a long phrase you don't use on any other site.",
     "displayName": "Display name",
     "displayNameHint": "Shown to other players. You can change it later.",
     "signIn": "Sign in",
@@ -528,6 +528,7 @@
     "too_long": "Too long.",
     "invalid_email": "Enter a valid email address.",
     "password_too_short": "Use at least 8 characters.",
+    "password_leaked": "This password has appeared in data breaches of other sites, so attackers try it first. Choose another: best is a long phrase you don't use anywhere else.",
     "password_too_long": "Use at most 72 characters.",
     "passwords_mismatch": "Passwords don't match.",
     "must_accept_terms": "You must accept the terms to continue.",

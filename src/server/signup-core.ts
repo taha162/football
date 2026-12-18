@@ -12,6 +12,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { accountTag, allowed, buckets, count, countFailure } from "@/lib/throttle";
 import { usernameField, usernameFree } from "@/lib/username-server";
 import { whatsappConfig } from "@/lib/whatsapp";
+import { isLeakedPassword } from "@/lib/leaked-password";
 
 /**
  * Making an account and proving it, shared by the site's pages (server/auth.ts,
@@ -54,6 +55,7 @@ export async function signUpWithEmail(client: SupabaseClient, raw: Raw, locale: 
     .safeParse(raw);
   if (!parsed.success) return failure("validation", zodFieldErrors(parsed.error));
   if (!(await count(await buckets(["signupDevice"])))) return failure("too_many_attempts");
+  if (await isLeakedPassword(parsed.data.password)) return failure("validation", { password: "password_leaked" });
   if ((await usernameFree(client, parsed.data.username)) === "taken") return failure("validation", { username: "username_taken" });
   const { data, error } = await client.auth.signUp({
     email: parsed.data.email,
@@ -84,6 +86,7 @@ export async function signUpWithWhatsapp(raw: Raw, locale: string): Promise<Fail
   if (!parsed.success) return failure("validation", zodFieldErrors(parsed.error));
   // The same per-device limit as the other sign-ups, counted before any account exists.
   if (!(await count(await buckets(["signupDevice"])))) return failure("too_many_attempts");
+  if (await isLeakedPassword(parsed.data.password)) return failure("validation", { password: "password_leaked" });
   const admin = createAdminClient()!;
   if ((await usernameFree(admin, parsed.data.username)) === "taken") return failure("validation", { username: "username_taken" });
   const { data, error } = await admin.auth.admin.createUser({
@@ -212,6 +215,7 @@ export async function setNewPassword(client: SupabaseClient, raw: { password: un
   if (!parsed.success) return failure("validation", zodFieldErrors(parsed.error));
   const { data: user } = await client.auth.getUser();
   if (!user.user) return failure("reset_link_expired");
+  if (await isLeakedPassword(parsed.data.password)) return failure("validation", { password: "password_leaked" });
   const { error } = await client.auth.updateUser({ password: parsed.data.password });
   if (error) return failure(authErrorCode(error));
   logger.info("password_changed", { user: user.user.id });
