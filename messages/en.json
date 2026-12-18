@@ -837,6 +837,10 @@
           "body": "If you sign up with your phone number, Al-Malab's number messages you on WhatsApp with three kinds of messages: the answer to your verification code, messages about your bookings, and venue offers and Al-Malab news. Offers come with signing up by phone number. You can stop them anytime in Settings or by sending 0, and booking messages in Settings too. We only message numbers their owners have confirmed."
         },
         {
+          "heading": "Page speed",
+          "body": "We measure how fast pages load and respond for visitors (Vercel Speed Insights) to make them faster: only the page, the type of device and the timings, with no cookies and nothing that identifies you."
+        },
+        {
           "heading": "Your choices",
           "body": "You can edit your profile, hide your match history, mute optional notifications and block people at any time. To delete your account, contact support; we will remove your personal data except where we must keep records (e.g. moderation decisions)."
         }
