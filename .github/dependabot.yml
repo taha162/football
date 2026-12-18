@@ -7,17 +7,17 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       actions:
         patterns: ["*"]
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 0
   - package-ecosystem: npm
     directory: /whatsapp-bot
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 0
