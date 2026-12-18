@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.almalab.flutter",
+      "sha256_cert_fingerprints": [
+        "EB:46:1E:A5:8A:42:14:C2:17:8A:00:6E:30:6E:BD:94:8C:20:25:1C:78:05:77:06:9E:A8:7D:C3:AD:5F:CE:47"
+      ]
+    }
+  }
+]

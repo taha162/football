@@ -52,7 +52,7 @@ describe("files that must never be served (answered 404 by the proxy)", () => {
     expect(isSensitivePath(path)).toBe(true);
   });
 
-  it.each(["/", "/ar", "/ar/venues", "/ar/matches/1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed", "/_next/static/chunks/main-abc123.js", "/icon.svg", "/robots.txt", "/sitemap.xml", "/manifest.webmanifest", "/.well-known/security.txt", "/ar/blog"])(
+  it.each(["/", "/ar", "/ar/venues", "/ar/matches/1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed", "/_next/static/chunks/main-abc123.js", "/icon.svg", "/robots.txt", "/sitemap.xml", "/manifest.webmanifest", "/.well-known/security.txt", "/.well-known/assetlinks.json", "/ar/blog"])(
     "%s is served as usual",
     (path) => {
       expect(isSensitivePath(path)).toBe(false);
