@@ -5,6 +5,7 @@ import { OutboundQueue } from "./queue.mjs";
 import { createApiServer } from "./server.mjs";
 import { checkSite, forwardToSite } from "./site.mjs";
 import { jsonFile } from "./store.mjs";
+import { createStateBackup } from "./state-backup.mjs";
 import { createConnection } from "./whatsapp.mjs";
 
 /**
@@ -25,6 +26,10 @@ if (problems.length > 0) {
   for (const p of problems) log("config_problem", { problem: p });
   process.exit(1);
 }
+
+// On a host whose disk is wiped at every restart, the link to the number and the queue come back from the site.
+const backup = config.stateOnSite ? createStateBackup({ dataDir: config.dataDir, siteUrl: config.siteUrl, secret: config.secret, log }) : null;
+if (backup) log("state_on_site", { result: await backup.restore() });
 
 /** @type {ReturnType<typeof createConnection> | null} */
 let connection = null;
@@ -94,6 +99,14 @@ server.listen(config.port, () => log("listening", { port: config.port }));
 void queue.start();
 void refreshSite();
 setInterval(() => void refreshSite(), 15 * 60_000).unref();
+backup?.start();
+// A host that sleeps after 15 minutes without visits (Render's free plan) is visited every 10, by the bot itself.
+if (config.keepAwakeUrl) {
+  const visit = () =>
+    fetch(`${config.keepAwakeUrl}/healthz`, { signal: AbortSignal.timeout(15_000) }).catch((e) => log("keep_awake_failed", { message: String(e?.message ?? e).slice(0, 80) }));
+  setInterval(visit, 10 * 60_000).unref();
+  log("keep_awake", { every: "10m" });
+}
 await connection.start();
 
 let stopping = false;
@@ -105,6 +118,8 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
     server.close();
     await queue.stop().catch(() => undefined);
     await connection.stop().catch(() => undefined);
+    // The latest keys and queue, before the host wipes the disk.
+    await Promise.race([backup?.stop(), new Promise((r) => setTimeout(r, 8_000))]).catch(() => undefined);
     process.exit(0);
   });
 }

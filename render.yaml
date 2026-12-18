@@ -1,0 +1,24 @@
+# The WhatsApp bot on Render's free plan (whatsapp-bot/deploy/RENDER.md).
+# Render → New → Blueprint → this repository. Only WHATSAPP_BOT_SECRET is
+# asked for (the same value as in Vercel); it never goes in this file.
+services:
+  - type: web
+    name: almalab-whatsapp-bot
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./whatsapp-bot/Dockerfile
+    dockerContext: ./whatsapp-bot
+    healthCheckPath: /healthz
+    # Rebuilt only when the bot itself changes, not on every change to the site.
+    buildFilter:
+      paths:
+        - whatsapp-bot/**
+    envVars:
+      - key: SITE_URL
+        value: https://al-malab.vercel.app
+      - key: WHATSAPP_BOT_SECRET
+        sync: false
+      # The free plan wipes the disk at every restart: the link to the number is kept on the site, encrypted.
+      - key: STATE_ON_SITE
+        value: "true"

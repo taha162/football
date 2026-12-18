@@ -52,6 +52,12 @@ export function readConfig(env) {
   const siteUrl = siteOrigin(env.SITE_URL);
   if (!siteUrl) problems.push("SITE_URL must be the site's https address, e.g. https://al-malab.vercel.app");
   const pairing = String(env.WA_PAIRING_NUMBER ?? "").replace(/\D/g, "");
+  // Hosts that wipe the disk at every restart (Render's free plan): the link to the number is kept on the site too.
+  const stateOnSite = /^(1|true|yes)$/i.test(String(env.STATE_ON_SITE ?? "").trim());
+  // Hosts that put an idle service to sleep: it visits its own public address now and then.
+  const awakeRaw = String(env.KEEP_AWAKE_URL || env.RENDER_EXTERNAL_URL || (env.RENDER_EXTERNAL_HOSTNAME ? `https://${env.RENDER_EXTERNAL_HOSTNAME}` : "")).trim();
+  const keepAwakeUrl = awakeRaw ? siteOrigin(awakeRaw) : null;
+  if (awakeRaw && !keepAwakeUrl) problems.push("KEEP_AWAKE_URL must be the bot's own https address");
   if (pairing && !/^[1-9]\d{7,14}$/.test(pairing)) problems.push("WA_PAIRING_NUMBER must be the full number with its country code, e.g. 9647701234567");
 
   const config = {
@@ -75,6 +81,8 @@ export function readConfig(env) {
     troubleText: TROUBLE,
     timeZone: "Asia/Baghdad",
     logLevel: String(env.LOG_LEVEL || "info"),
+    stateOnSite,
+    keepAwakeUrl,
   };
   if (config.minDelayMs > config.maxDelayMs) problems.push("SEND_MIN_DELAY_SECONDS must not be more than SEND_MAX_DELAY_SECONDS");
   return { config, problems };
