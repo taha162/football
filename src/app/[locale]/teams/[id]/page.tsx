@@ -20,6 +20,7 @@ import { ConfirmAction } from "@/components/ui/confirm-action";
 import { Select, Textarea } from "@/components/ui/field";
 import { Alert, Badge, Card, CardBody, Container, Section, Stat } from "@/components/ui/primitives";
 import { LinkButton } from "@/components/ui/link-button";
+import { LiveTopics } from "@/components/layout/live-topics";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/teams/[id]">): Promise<Metadata> {
   const team = await getTeam((await params).id);
@@ -52,6 +53,8 @@ export default async function TeamPage({ params }: PageProps<"/[locale]/teams/[i
 
   return (
     <Container className="py-8">
+      {/* Live: the page reads itself again the moment its team changes (migration 0059). */}
+      {user ? <LiveTopics userId={user.id} topics={[`team:${id}`]} /> : null}
       {team.is_archived ? <Alert tone="warning" className="mb-4">{t("archived")}</Alert> : null}
       {team.is_hidden ? <Alert tone="warning" className="mb-4" title={t("hidden")}>{team.hidden_reason}</Alert> : null}
       <div className="reveal-children mb-8 flex flex-col gap-4 sm:flex-row sm:items-center">

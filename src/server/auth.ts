@@ -106,6 +106,18 @@ export async function resetPasswordAction(_: ActionState, fd: FormData): Promise
   return ok();
 }
 
+/**
+ * An admin suspended or deleted the account while a page was open (the
+ * database's 'account' signal, migration 0059): the cookies go at once, and
+ * the sign-in page says why. Their sessions are already ended on the server.
+ */
+export async function accountEndedAction(status: "suspended" | "deleted"): Promise<void> {
+  const supabase = await createClient();
+  // Only this browser's cookies: the server sessions are gone already.
+  await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+  redirect({ href: { pathname: "/sign-in", query: { reason: status === "deleted" ? "account_deleted" : "account_suspended" } }, locale: await currentLocale() });
+}
+
 export async function signOutAction(): Promise<void> {
   const supabase = await createClient();
   // In the phone app: this phone stops receiving the member's notifications (migration 0051).

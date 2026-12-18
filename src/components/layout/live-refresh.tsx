@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { PRESENCE_BEAT_MS } from "@/lib/presence";
 import { getBrowserClient, getRealtimeClient } from "@/lib/supabase/client";
+import { accountEndedAction } from "@/server/auth";
 
 /** Events close together make one refresh. */
 const SETTLE_MS = 1_200;
@@ -35,6 +36,10 @@ function typing() {
  *   that don't notify them (another player joining a match, a time being
  *   booked…). A page left untouched for 3 minutes stops checking until they're
  *   back.
+ * - anything of theirs changes elsewhere (migration 0059's signals on their
+ *   own topic, `user:<id>`): their bookings, invitations, friends, teams or
+ *   roles. If an admin suspends or deletes the account, they are signed out
+ *   on the spot.
  * A refresh waits while they're typing.
  *
  * It also tells the site the person is active («نشط الآن», migration 0049):
@@ -102,6 +107,7 @@ export function LiveRefresh({ userId, checkSeconds = 90 }: { userId: string; che
     window.addEventListener("online", onOnline);
 
     let channel: RealtimeChannel | null = null;
+    let personal: RealtimeChannel | null = null;
     let closed = false;
     // Joined as the person (see getRealtimeClient), so only their own rows arrive.
     void getRealtimeClient(userId).then((supabase) => {
@@ -122,6 +128,15 @@ export function LiveRefresh({ userId, checkSeconds = 90 }: { userId: string; che
         if (status === "SUBSCRIBED") joinedAt = Date.now();
         else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") delete document.documentElement.dataset.live;
       });
+      // Their own topic (private: only they may listen): what changed for them, and their account.
+      personal = supabase
+        .channel(`user:${userId}`, { config: { private: true } })
+        .on("broadcast", { event: "changed" }, () => schedule())
+        .on("broadcast", { event: "account" }, (msg: { payload?: { status?: string } }) => {
+          const status = msg.payload?.status;
+          if (status === "suspended" || status === "deleted") void accountEndedAction(status);
+        })
+        .subscribe();
     });
 
     return () => {
@@ -133,6 +148,7 @@ export function LiveRefresh({ userId, checkSeconds = 90 }: { userId: string; che
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onOnline);
       if (channel) void getBrowserClient().removeChannel(channel);
+      if (personal) void getBrowserClient().removeChannel(personal);
       delete document.documentElement.dataset.live;
     };
   }, [router, userId, checkSeconds]);

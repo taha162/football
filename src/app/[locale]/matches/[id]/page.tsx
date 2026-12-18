@@ -20,6 +20,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { buttonClass } from "@/components/ui/button";
 import { Alert, Badge, Card, CardBody, Container, Section } from "@/components/ui/primitives";
 import { LinkButton } from "@/components/ui/link-button";
+import { LiveTopics } from "@/components/layout/live-topics";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/matches/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -75,6 +76,8 @@ export default async function MatchPage({ params, searchParams }: PageProps<"/[l
 
   return (
     <Container className="py-8">
+      {/* Live: the page reads itself again the moment its match changes (migration 0059). */}
+      {user ? <LiveTopics userId={user.id} topics={[`match:${id}`]} /> : null}
       <div className="reveal-children mb-6 flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={match.status === "cancelled" ? "danger" : match.status === "completed" ? "neutral" : "accent"}>{m(`status.${match.status}`)}</Badge>
