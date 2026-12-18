@@ -58,8 +58,9 @@ export async function sendFcm(sa: ServiceAccount, token: string, message: PushMe
     body: JSON.stringify({
       message: {
         token,
-        notification: { title: message.title, body: message.body },
-        data: { href: message.href },
+        notification: { title: message.title, body: message.body, ...(message.image ? { image: message.image } : {}) },
+        // The app shows it itself while it is open: the picture goes along for that.
+        data: { href: message.href, ...(message.image ? { image: message.image } : {}) },
         android: { priority: "HIGH", notification: { sound: "default", ...(message.tag ? { tag: message.tag } : {}) } },
       },
     }),

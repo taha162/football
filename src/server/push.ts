@@ -8,6 +8,7 @@ import { fcmConfig, sendFcm, sendFcmData } from "@/lib/push/fcm";
 import type { PushMessage, PushResult } from "@/lib/push/types";
 import { publicStorageUrl } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { registerPushWakeup, wakeAgain } from "@/server/push-wakeup";
 
 /**
  * Sends what waits in the push queue (migration 0051) to the members' phones:
@@ -42,22 +43,33 @@ const LOCALE = "ar";
 export function pushEnabled(): boolean {
   return Boolean(fcmConfig() || apnsConfig());
 }
-const BATCHES = 5;
+const BATCH = 200;
 
-export async function drainPush(): Promise<{ sent: number; gone: number; failed: number }> {
+/**
+ * Sends batches until the queue is empty or [budgetMs] has passed; when more
+ * is still waiting (a notification to everyone), the database wakes the site
+ * again for the next round (migration 0062).
+ */
+export async function drainPush({ budgetMs = 8_000 }: { budgetMs?: number } = {}): Promise<{ sent: number; gone: number; failed: number }> {
   const totals = { sent: 0, gone: 0, failed: 0 };
   const service = createAdminClient();
   if (!service) return totals;
+  // The database learns where to wake this site (production, once per instance).
+  await registerPushWakeup();
   const fcm = fcmConfig();
   const apns = apnsConfig();
-  for (let round = 0; round < BATCHES; round++) {
-    const { data, error } = await service.rpc("claim_push_batch", { p_limit: 200 });
+  const started = Date.now();
+  let more = false;
+  while (Date.now() - started < budgetMs) {
+    const { data, error } = await service.rpc("claim_push_batch", { p_limit: BATCH });
     if (error) {
       // Before migration 0051 the function is missing: nothing to send.
       if (error.code !== "PGRST202") logger.error("push_claim_failed", { code: error.code });
+      more = false;
       break;
     }
     const batch = (data ?? []) as Claimed[];
+    more = batch.length >= BATCH;
     if (!batch.length) break;
     // Without the keys there is nothing to send with: what was claimed is dropped (the scheduled job keeps the queue empty).
     if (!fcm && !apns) continue;
@@ -129,6 +141,7 @@ export async function drainPush(): Promise<{ sent: number; gone: number; failed:
     session?.close();
     if (gone.length) await service.rpc("forget_push_tokens", { p_tokens: gone });
   }
+  if (more) await wakeAgain();
   if (totals.failed) logger.warn("push_failed", totals);
   return totals;
 }
@@ -200,6 +213,17 @@ async function renderAlerts(service: NonNullable<ReturnType<typeof createAdminCl
       const row = byNotification.get(item.ref);
       if (!row) return null;
       const payload = (row.payload ?? {}) as Record<string, unknown>;
+      // From the admins, to everyone (0062): their own title, text and picture.
+      if (row.type === "broadcast") {
+        const text = (k: string) => (typeof payload[k] === "string" ? (payload[k] as string) : "");
+        return {
+          title: text("title") || appName,
+          body: text("body"),
+          href: notificationHref(row.type, payload),
+          tag: `broadcast:${text("broadcast_id")}`,
+          image: publicStorageUrl("broadcasts", text("image") || null) ?? undefined,
+        };
+      }
       const key = n.has(row.type) ? row.type : "generic";
       return { title: appName, body: n(key, notificationArgs(payload, fmt)), href: notificationHref(row.type, payload), tag: row.type };
     }

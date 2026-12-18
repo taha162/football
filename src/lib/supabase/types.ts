@@ -25,6 +25,19 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"broadcasts": {
+                  Row: {
+                    "body": string,"created_at": string,"created_by": string | null,"id": string,"image_path": string | null,"link": string | null,"recipients": number,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"image_path"?: string | null,"link"?: string | null,"recipients"?: number,"title": string
+                  }
+                  Update: {
+                    "body"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"image_path"?: string | null,"link"?: string | null,"recipients"?: number,"title"?: string
+                  }
+                  Relationships: [
+                  ]
                 },"home_banners": {
                   Row: {
                     "created_at": string,"created_by": string | null,"id": string,"image_path": string,"is_active": boolean,"link": string | null,"position": number
@@ -2202,6 +2215,18 @@ isOneToOne: true
                            },
 "send_test_notification":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"push_wakeup_register":
+{ Args: { p_endpoint: string }; Returns: string
+                           },
+"push_wakeup_token":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"push_wake_again":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"admin_send_broadcast":
+{ Args: { p_title: string; p_body: string; p_image_path?: string; p_link?: string }; Returns: number
                            },
 "wa_bot_state_get":
 { Args: Record<PropertyKey, never>; Returns: {
