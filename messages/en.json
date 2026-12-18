@@ -732,7 +732,8 @@
     "friend_accepted": "{from_name} accepted your friend request.",
     "group_added": "{by_name} added you to the group “{group_name}”.",
     "phone_changed": "Your account was linked to a new phone number ending in {phone_end}. If this wasn't you, change your password now.",
-    "email_changed": "Your account e-mail was changed to {email_hint}. If this wasn't you, change your password now."
+    "email_changed": "Your account e-mail was changed to {email_hint}. If this wasn't you, change your password now.",
+    "push_test": "Test notification: Al-Malab's notifications reach your phone."
   },
   "notificationTypes": {
     "match_participant_joined": "Someone joins my match",

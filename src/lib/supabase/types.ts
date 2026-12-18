@@ -2197,6 +2197,12 @@ isOneToOne: true
 "wa_bot_unsubscribe":
 { Args: { "p_phone": string }; Returns: Json
                            },
+"mark_conversations_delivered":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"send_test_notification":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "wa_bot_state_get":
 { Args: Record<PropertyKey, never>; Returns: {
               "data": string,"updated_at": string
