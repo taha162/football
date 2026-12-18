@@ -46,13 +46,13 @@ jobs:
     env:
       APP_VERSION_CODE: ${{ github.run_number }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: native/package-lock.json
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
@@ -79,13 +79,13 @@ jobs:
       - name: APK for testing
         working-directory: native/android
         run: ./gradlew --no-daemon assembleRelease
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: al-malab-native-apk
           path: native/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 14
       # Turns a crash's position in the app's code (1:123456 in the phone's log) back into the file and line.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: al-malab-android-sourcemap
           path: native/android/app/build/generated/sourcemaps/react/release/index.android.bundle.map
@@ -112,7 +112,7 @@ jobs:
             -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
           rm -f "$KEYSTORE"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ inputs.release }}
         with:
           name: al-malab-native-aab
@@ -128,7 +128,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: al-malab-native-apk
           path: apk
@@ -155,7 +155,7 @@ jobs:
             grep -E "FATAL EXCEPTION|AndroidRuntime|ReactNativeJS|E/ReactNative|libc  |DEBUG   :|Unhandled|JavascriptException" launch.log | head -n 200 || true
             test -s pid.txt || { echo "::error::The app is not running 30 seconds after opening (see the log above and the launch-log artifact)."; exit 1; }
             ! grep -q "FATAL EXCEPTION" launch.log || { echo "::error::The app crashed after opening."; exit 1; }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: al-malab-android-launch-log

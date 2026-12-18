@@ -40,8 +40,8 @@ jobs:
       IOS_SIDELOAD: "1"
       APP_VERSION_CODE: ${{ github.run_number }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -87,7 +87,7 @@ jobs:
           (cd "$OUT" && zip -qry al-malab.ipa Payload)
           ls -lh "$OUT/al-malab.ipa"
           echo "IPA=$OUT/al-malab.ipa" >> "$GITHUB_ENV"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: al-malab-ios-ipa
           path: ${{ env.IPA }}
