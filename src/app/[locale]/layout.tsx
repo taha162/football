@@ -26,6 +26,7 @@ import { PageTransition } from "@/components/motion/page-transition";
 import { Container } from "@/components/ui/primitives";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import "../globals.css";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 const cairo = Cairo({ subsets: ["arabic", "latin"], variable: "--font-cairo", display: "swap" });
 // Arabic pages are set in Cairo only. The Latin faces aren't preloaded, so a
@@ -143,6 +144,8 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
           {/* After the page content, so its effects run once the router has placed the new page. */}
           <MotionRoot />
         </IntlProvider>
+        {/* Real visitors' page speed (LCP, INP, CLS…) by route, in Vercel → Speed Insights: no cookies, nothing that names a person. */}
+        <SpeedInsights />
       </body>
     </html>
   );
