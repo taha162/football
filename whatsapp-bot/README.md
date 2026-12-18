@@ -38,6 +38,9 @@
 
 ## التشغيل
 
+### على خادم مجاني (Oracle Always Free)
+خطوة بخطوة في [`deploy/SERVER.md`](deploy/SERVER.md): سكربت واحد يجهّز الخادم، وHTTPS بشهادة تتجدد وحدها، ويشغّل البوت.
+
 ### على Railway (الأسهل)
 1. **New Project ← Deploy from GitHub repo**، واختر المستودع.
 2. في إعدادات الخدمة: **Root Directory** = `whatsapp-bot`. يكتشف Railway ملف `Dockerfile` وحده.
