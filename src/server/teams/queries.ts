@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { uuid } from "@/lib/actions";
 
 export const TEAM_CARD_SELECT =
   "id, name, logo_path, description, visibility, join_policy, skill_level, preferred_format, city:cities(name_en, name_ar), area:areas(name_en, name_ar), members:team_members(count)" as const;
@@ -66,6 +67,8 @@ export async function getTeamMembers(teamId: string) {
 }
 
 export async function getTeamMatches(teamId: string) {
+  // The id goes into a filter expression below: only a real id may (never text that adds conditions).
+  if (!uuid.safeParse(teamId).success) return [];
   const supabase = await createClient();
   const { data } = await supabase
     .from("matches")

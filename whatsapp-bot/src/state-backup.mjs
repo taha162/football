@@ -37,7 +37,7 @@ export function pack(files, key) {
   const body = { v: VERSION, files: Object.fromEntries(Object.entries(files).map(([p, b]) => [p, b.toString("base64")])) };
   const plain = gzipSync(Buffer.from(JSON.stringify(body)), { level: 9 });
   const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const cipher = createCipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
   const sealed = Buffer.concat([cipher.update(plain), cipher.final()]);
   return Buffer.concat([Buffer.from([VERSION]), iv, cipher.getAuthTag(), sealed]).toString("base64");
 }
@@ -50,7 +50,8 @@ export function pack(files, key) {
 export function unpack(blob, key) {
   const raw = Buffer.from(blob, "base64");
   if (raw.length < 1 + 12 + 16 || raw[0] !== VERSION) throw new Error("unknown_format");
-  const decipher = createDecipheriv("aes-256-gcm", key, raw.subarray(1, 13));
+  // The tag length is fixed: a shorter tag would be easier to forge.
+  const decipher = createDecipheriv("aes-256-gcm", key, raw.subarray(1, 13), { authTagLength: 16 });
   decipher.setAuthTag(raw.subarray(13, 29));
   const plain = Buffer.concat([decipher.update(raw.subarray(29)), decipher.final()]);
   const body = JSON.parse(gunzipSync(plain).toString("utf8"));

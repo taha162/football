@@ -14,8 +14,10 @@ export async function POST(request: NextRequest) {
   const member = await appMember(request);
   if (!member) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
   const input = await body(request);
-  const op = ADMIN_OPS[String(input.op ?? "") as keyof typeof ADMIN_OPS];
-  if (!op) return NextResponse.json({ error: "invalid" }, { status: 400 });
+  // Only the operations listed there (never a name the object inherits, such as "constructor").
+  const name = String(input.op ?? "");
+  if (!Object.hasOwn(ADMIN_OPS, name)) return NextResponse.json({ error: "invalid" }, { status: 400 });
+  const op = ADMIN_OPS[name as keyof typeof ADMIN_OPS];
   const result = await op(member.supabase, input);
   return result.ok ? NextResponse.json({ ok: true, message: result.message }) : appFailure(result);
 }
