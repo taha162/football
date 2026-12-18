@@ -1,0 +1,39 @@
+# The bot on a small server of your own (see SERVER.md): the bot, and Caddy
+# in front of it for HTTPS (its certificate comes and renews by itself).
+# Settings come from deploy/.env, which setup.sh writes (never committed).
+name: almalab-bot
+
+services:
+  bot:
+    build: ..
+    restart: unless-stopped
+    environment:
+      SITE_URL: ${SITE_URL}
+      WHATSAPP_BOT_SECRET: ${WHATSAPP_BOT_SECRET}
+      WA_PAIRING_NUMBER: ${WA_PAIRING_NUMBER:-}
+    volumes:
+      # The link to the number and the queue: kept across restarts and updates.
+      - bot-data:/data
+    # Reached only through Caddy, never directly from the internet.
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    depends_on:
+      - bot
+    environment:
+      BOT_HOST: ${BOT_HOST}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  bot-data:
+  caddy-data:
+  caddy-config:
