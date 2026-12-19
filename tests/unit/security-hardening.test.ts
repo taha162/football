@@ -39,8 +39,8 @@ describe("Content-Security-Policy", () => {
     expect(policy).toContain("base-uri 'self'");
   });
 
-  it("other responses keep the nonce-less variant", () => {
-    expect(scriptSrc(contentSecurityPolicy())).toBe("script-src 'self' 'unsafe-inline'");
+  it("other responses (API, files, a 404 outside the pages): only the site's own script files, never inline script", () => {
+    expect(scriptSrc(contentSecurityPolicy())).toBe("script-src 'self'");
   });
 
   it("nonces are fresh and carry 128 random bits", () => {

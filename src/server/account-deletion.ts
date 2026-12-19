@@ -6,7 +6,7 @@ import { DELETE_WORD } from "@/lib/member-deletion";
 import { passwordMatches } from "@/lib/password-check";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
-import { accountTag, allowed, buckets, countFailure } from "@/lib/throttle";
+import { accountTag, allowed, countFailure, passwordBuckets } from "@/lib/throttle";
 import { memberVideoFiles, removeMemberFiles, type MemberFiles } from "@/server/member-files";
 
 export type Outcome = { ok: true } | { ok: false; code: string; field?: { name: string; error: string } };
@@ -18,7 +18,7 @@ export type Outcome = { ok: true } | { ok: false; code: string; field?: { name: 
  */
 export async function checkAccountPassword(accountEmail: string, password: string, fieldName = "current_password"): Promise<Outcome> {
   if (!password) return { ok: false, code: "validation", field: { name: fieldName, error: "required" } };
-  const limits = await buckets(["signinDevice"], [["signinAccount", accountEmail]]);
+  const limits = await passwordBuckets(accountEmail);
   if (!(await allowed(limits, accountEmail))) return { ok: false, code: "too_many_attempts" };
   if (await passwordMatches(accountEmail, password)) return { ok: true };
   logger.warn("account_change_wrong_password", { account: accountTag(accountEmail) });

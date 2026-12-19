@@ -1,4 +1,5 @@
 import { publicEnv } from "@/lib/env";
+import { cleanImage } from "@/lib/image-clean";
 
 export type Bucket = "avatars" | "team-logos" | "venue-images" | "promo-images" | "group-photos" | "home-banners" | "broadcasts";
 
@@ -45,7 +46,8 @@ export async function inspectImage(file: File): Promise<{ ok: true; mime: string
   const bytes = new Uint8Array(await file.arrayBuffer());
   const match = SIGNATURES.find((s) => s.test(bytes));
   if (!match) return { ok: false, error: "file_type_not_allowed" };
-  return { ok: true, mime: match.mime, ext: match.ext, bytes };
+  // Stored without where it was taken (GPS) or anything hidden after the picture.
+  return { ok: true, mime: match.mime, ext: match.ext, bytes: cleanImage(bytes, match.mime) };
 }
 
 export const MAX_VOICE_BYTES = 4 * 1024 * 1024;

@@ -15,8 +15,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
  */
 const LIMITS = {
   signinDevice: { setting: "auth.signin_failures_per_device", default: 50, window: 15 * 60 },
-  // Five wrong passwords, or five wrong codes, on one account: it waits out the 15 minutes, and admins are alerted.
-  signinAccount: { setting: "auth.signin_failures_per_account", default: 5, window: 15 * 60 },
+  // Five wrong passwords on one account from one device: that device waits out the 15 minutes, and admins are alerted.
+  // The owner, on their own device, can still sign in: a stranger who knows the address can't lock them out.
+  signinAccountDevice: { setting: "auth.signin_failures_per_account_device", default: 5, window: 15 * 60 },
+  // Guesses spread over many devices: past 30 on one account, every device waits, and admins are alerted.
+  signinAccount: { setting: "auth.signin_failures_per_account", default: 30, window: 15 * 60 },
   signupDevice: { setting: "auth.signups_per_device", default: 20, window: 60 * 60 },
   resetDevice: { setting: "auth.resets_per_device", default: 10, window: 60 * 60 },
   resetAccount: { setting: "auth.resets_per_account", default: 5, window: 60 * 60 },
@@ -46,6 +49,21 @@ export async function buckets(device: LimitName[], accounts: Array<[LimitName, s
   const ip = device.length ? await visitorAddress() : null;
   const list: Array<[LimitName, string]> = [...(ip ? device.map((name) => [name, ip] as [LimitName, string]) : []), ...accounts];
   return list.map(([name, value]) => ({ key: hashed(name, value), ...LIMITS[name] }));
+}
+
+/**
+ * The limits on trying an account's password: per device, per account on this
+ * device, and per account overall (sign-in, and the password asked again
+ * before deleting the account or changing its e-mail).
+ */
+export async function passwordBuckets(account: string): Promise<Bucket[]> {
+  const ip = await visitorAddress();
+  // Without an address (the same machine: development and tests), the account and "this device" are one.
+  const onThisDevice = `${account.trim().toLowerCase()}\n${ip ?? "same-machine"}`;
+  return buckets(["signinDevice"], [
+    ["signinAccountDevice", onThisDevice],
+    ["signinAccount", account],
+  ]);
 }
 
 /**
