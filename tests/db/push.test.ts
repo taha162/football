@@ -5,8 +5,16 @@ import { admin, createUser, errorOf, rpc } from "./helpers";
 /** Notifications on the phone (migration 0051): devices, what is queued for whom, and handing it out once. */
 
 const token = () => `tok_${randomUUID().replace(/-/g, "")}${randomUUID().replace(/-/g, "")}`;
-const queued = (user: string) => admin<{ kind: string; ref: string }>("select kind, ref from private.push_outbox where user_id = $1 order by id", [user]);
-const claim = () => admin<{ kind: string; ref: string; user_id: string; devices: { token: string; platform: string }[] }>("select * from public.claim_push_batch(500)");
+// Database test files run side by side, and an admin's broadcast (push-wakeup-broadcasts.test.ts)
+// reaches every active member, the ones made here included: those aren't what these tests look at.
+const NOT_A_BROADCAST = "not (o.kind = 'notification' and exists (select 1 from public.notifications n where n.id::text = o.ref::text and n.type = 'broadcast'))";
+const queued = (user: string) =>
+  admin<{ kind: string; ref: string }>(`select o.kind, o.ref from private.push_outbox o where o.user_id = $1 and ${NOT_A_BROADCAST} order by o.id`, [user]);
+const claim = async () => {
+  const rows = await admin<{ kind: string; ref: string; user_id: string; devices: { token: string; platform: string }[] }>("select * from public.claim_push_batch(500)");
+  const broadcasts = new Set((await admin<{ id: string }>("select id::text as id from public.notifications where type = 'broadcast'")).map((r) => r.id));
+  return rows.filter((r) => !(r.kind === "notification" && broadcasts.has(String(r.ref))));
+};
 
 describe("phone notifications", () => {
   afterAll(async () => {
