@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { ArrowLeft, ArrowRight, BadgeCheck } from "lucide-react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
@@ -15,8 +16,26 @@ import { Container } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { LinkButton } from "@/components/ui/link-button";
 import { CardCover } from "@/components/ui/card-cover";
+import { absoluteUrl, jsonLd, pageMetadata } from "@/lib/seo";
 
 type Translator = Awaited<ReturnType<typeof getTranslations>>;
+
+export async function generateMetadata({ params }: PageProps<"/[locale]">): Promise<Metadata> {
+  const { locale } = await params;
+  const meta = await getTranslations({ locale, namespace: "meta" });
+  // The home page keeps the site's own title (no "· الملعب" after it).
+  return { ...pageMetadata({ path: `/${locale}`, title: meta("title"), description: meta("description"), siteName: meta("appName") }), title: { absolute: meta("title") } };
+}
+
+/** The site and who runs it, for search engines (shown on the home page only). */
+async function siteStructuredData(locale: string) {
+  const meta = await getTranslations({ locale, namespace: "meta" });
+  const home = absoluteUrl(`/${locale}`);
+  return jsonLd([
+    { "@context": "https://schema.org", "@type": "WebSite", name: meta("appName"), url: home, inLanguage: locale, description: meta("description") },
+    { "@context": "https://schema.org", "@type": "Organization", name: meta("appName"), url: home, logo: absoluteUrl("/apple-icon.png") },
+  ]);
+}
 
 /**
  * The landing page: six scenes over a live floodlit stadium (WebGL, with a
@@ -61,8 +80,10 @@ export default async function LandingPage({ params }: PageProps<"/[locale]">) {
     };
   });
 
+  const structured = await siteStructuredData(locale);
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structured }} />
       <StageHost
         markers={markers}
         labels={{

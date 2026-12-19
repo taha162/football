@@ -34,10 +34,10 @@ export async function VenueCard({ venue, role, href = `/venues/${venue.id}`, eag
         {cover ? <StorageImage src={cover} alt="" fill sizes="(min-width: 1024px) 33vw, 50vw" loading={eager ? "eager" : "lazy"} className="object-cover" fallback={placeholder} /> : placeholder}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
-        <h3 className="flex items-start gap-1 font-display text-base font-semibold leading-snug sm:items-center sm:gap-1.5 sm:text-lg">
+        <h2 className="flex items-start gap-1 font-display text-base font-semibold leading-snug sm:items-center sm:gap-1.5 sm:text-lg">
           <Link prefetch={false} href={href} className="line-clamp-2 break-words focus-visible:outline-none">{venue.name}</Link>
           {venue.verification_status === "verified" ? <BadgeCheck aria-label={t("verified")} className="mt-1 size-4 shrink-0 text-accent sm:mt-0" /> : null}
-        </h3>
+        </h2>
         <p className="truncate text-xs text-muted">{[localizedName(venue.area, locale), localizedName(venue.city, locale)].filter(Boolean).join("، ")}</p>
         <div className="mt-auto flex flex-wrap items-center gap-1.5">
           {bookable ? <Badge tone="accent">{t("bookable")}</Badge> : <Badge>{t("notBookableYet")}</Badge>}

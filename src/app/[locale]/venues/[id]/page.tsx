@@ -20,10 +20,21 @@ import { buttonClass } from "@/components/ui/button";
 import { Alert, Badge, Card, CardBody, Container, Section } from "@/components/ui/primitives";
 import { ExternalLinkButton, LinkButton } from "@/components/ui/link-button";
 import { LiveTopics } from "@/components/layout/live-topics";
+import { absoluteUrl, jsonLd, pageMetadata, placeName } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/venues/[id]">): Promise<Metadata> {
-  const v = await getVenue((await params).id);
-  return { title: v?.name ?? "—" };
+  const { locale, id } = await params;
+  const v = await getVenue(id);
+  if (!v) return { title: "—" };
+  const [seo, meta] = await Promise.all([getTranslations({ locale, namespace: "seo" }), getTranslations({ locale, namespace: "meta" })]);
+  const summary = seo("venue", { name: v.name, place: placeName(v.area, v.city) ?? "none" });
+  return pageMetadata({
+    path: `/${locale}/venues/${id}`,
+    title: v.name,
+    description: v.description?.trim() ? `${summary} ${v.description}` : summary,
+    siteName: meta("appName"),
+    index: !v.is_hidden,
+  });
 }
 
 export default async function VenuePage({ params }: PageProps<"/[locale]/venues/[id]">) {
@@ -52,8 +63,29 @@ export default async function VenuePage({ params }: PageProps<"/[locale]/venues/
   const fields = (venue.fields ?? []).filter((f) => f.is_active);
   const dayName = (d: number) => new Intl.DateTimeFormat(locale === "ar" ? "ar-IQ" : "en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 7 + d)));
 
+  // The pitch as a place, for search engines: only what this page shows.
+  const structured = jsonLd({
+    "@context": "https://schema.org",
+    "@type": "SportsActivityLocation",
+    name: venue.name,
+    url: absoluteUrl(`/${locale}/venues/${id}`),
+    ...(venue.description?.trim() ? { description: venue.description.trim() } : {}),
+    ...(cover ? { image: cover } : {}),
+    ...(venue.address?.trim() || venue.city
+      ? {
+          address: {
+            "@type": "PostalAddress",
+            ...(venue.address?.trim() ? { streetAddress: venue.address.trim() } : {}),
+            ...(venue.city ? { addressLocality: venue.city.name_ar } : {}),
+          },
+        }
+      : {}),
+    ...(point ? { geo: { "@type": "GeoCoordinates", latitude: point.lat, longitude: point.lng } } : {}),
+  });
+
   return (
     <Container className="py-8">
+      {venue.is_hidden ? null : <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structured }} />}
       {/* Live: the page reads itself again the moment its venue changes (migration 0059). */}
       {user ? <LiveTopics userId={user.id} topics={[`venue:${id}`]} /> : null}
       {venue.is_hidden ? <Alert tone="warning" className="mb-4" title={t("hidden")}>{venue.hidden_reason}</Alert> : null}

@@ -12,10 +12,16 @@ import { Input, Select } from "@/components/ui/field";
 import { Container, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { Pagination } from "@/components/ui/pagination";
 import { LinkButton } from "@/components/ui/link-button";
+import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/teams">): Promise<Metadata> {
-  const t = await getTranslations({ locale: (await params).locale, namespace: "teams" });
-  return { title: t("title") };
+  const { locale } = await params;
+  const [t, seo, meta] = await Promise.all([
+    getTranslations({ locale, namespace: "teams" }),
+    getTranslations({ locale, namespace: "seo" }),
+    getTranslations({ locale, namespace: "meta" }),
+  ]);
+  return pageMetadata({ path: `/${locale}/teams`, title: t("title"), description: seo("teams"), siteName: meta("appName") });
 }
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" && v ? v.slice(0, 80) : undefined);

@@ -17,10 +17,16 @@ import { Checkbox, Input, Select } from "@/components/ui/field";
 import { Alert, Container, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { Pagination } from "@/components/ui/pagination";
 import { LinkButton } from "@/components/ui/link-button";
+import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/matches">): Promise<Metadata> {
-  const t = await getTranslations({ locale: (await params).locale, namespace: "discovery" });
-  return { title: t("title") };
+  const { locale } = await params;
+  const [t, seo, meta] = await Promise.all([
+    getTranslations({ locale, namespace: "discovery" }),
+    getTranslations({ locale, namespace: "seo" }),
+    getTranslations({ locale, namespace: "meta" }),
+  ]);
+  return pageMetadata({ path: `/${locale}/matches`, title: t("title"), description: seo("matches"), siteName: meta("appName") });
 }
 
 const optional = <T extends z.ZodTypeAny>(s: T) => z.preprocess((v) => (v === "" || v == null ? undefined : v), s.optional());

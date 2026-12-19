@@ -2803,5 +2803,16 @@
     "photoHint": "JPG, PNG or WebP. Everyone in the group sees it.",
     "savePhoto": "Save photo",
     "removePhoto": "Remove photo"
+  },
+  "seo": {
+    "matches": "Browse upcoming football matches in your city and join one that fits your level and position.",
+    "venues": "Find football pitches in your city, see their facilities and hours, and book a slot on the site.",
+    "teams": "Find a football team to join in your city, or start your own and invite players.",
+    "tournaments": "Follow football tournaments in your city: teams, fixtures and results, and register your team.",
+    "recruitment": "Football teams looking for players, by position. Pick a team and ask to join.",
+    "venue": "{name}: a football pitch{place, select, none {} other { in {place}}}, with facilities, opening hours and upcoming matches.",
+    "match": "{title}: a football match{place, select, none {} other { in {place}}}, {when}. Join it on Al Malab.",
+    "team": "{name}: a football team{place, select, none {} other { in {place}}}, with players, matches and join requests.",
+    "tournament": "{name}: a football tournament{place, select, none {} other { in {place}}}, with teams, fixtures and results."
   }
 }

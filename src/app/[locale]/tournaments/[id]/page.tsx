@@ -20,10 +20,21 @@ import { Select } from "@/components/ui/field";
 import { Alert, Badge, Card, CardBody, Container, DefinitionList, Section } from "@/components/ui/primitives";
 import { LinkButton } from "@/components/ui/link-button";
 import { LiveTopics } from "@/components/layout/live-topics";
+import { pageMetadata, placeName } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/tournaments/[id]">): Promise<Metadata> {
-  const t = await getTournament((await params).id);
-  return { title: t?.name ?? "—" };
+  const { locale, id } = await params;
+  const t = await getTournament(id);
+  if (!t) return { title: "—" };
+  const [seo, meta] = await Promise.all([getTranslations({ locale, namespace: "seo" }), getTranslations({ locale, namespace: "meta" })]);
+  const summary = seo("tournament", { name: t.name, place: t.venue?.name ?? placeName(null, t.city) ?? "none" });
+  return pageMetadata({
+    path: `/${locale}/tournaments/${id}`,
+    title: t.name,
+    description: t.description?.trim() ? `${summary} ${t.description}` : summary,
+    siteName: meta("appName"),
+    index: !t.is_hidden,
+  });
 }
 
 export default async function TournamentPage({ params }: PageProps<"/[locale]/tournaments/[id]">) {

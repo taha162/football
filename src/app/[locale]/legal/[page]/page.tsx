@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Container, PageHeader } from "@/components/ui/primitives";
+import { pageMetadata } from "@/lib/seo";
 
 // The address of each page and its texts (messages: legal.<key>). account-deletion: required by Google Play.
 const KEYS = { terms: "terms", privacy: "privacy", safety: "safety", "account-deletion": "accountDeletion" } as const;
@@ -15,8 +16,11 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/[locale]/legal/[page]">): Promise<Metadata> {
   const { locale, page } = await params;
   if (!PAGES.includes(page as Page)) return {};
-  const t = await getTranslations({ locale, namespace: `legal.${KEYS[page as Page]}` });
-  return { title: t("title") };
+  const [t, meta] = await Promise.all([
+    getTranslations({ locale, namespace: `legal.${KEYS[page as Page]}` }),
+    getTranslations({ locale, namespace: "meta" }),
+  ]);
+  return pageMetadata({ path: `/${locale}/legal/${page}`, title: t("title"), description: t("intro"), siteName: meta("appName") });
 }
 
 /**

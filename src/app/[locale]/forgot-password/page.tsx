@@ -7,7 +7,8 @@ import { whatsappConfig } from "@/lib/whatsapp";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/forgot-password">): Promise<Metadata> {
   const t = await getTranslations({ locale: (await params).locale, namespace: "auth" });
-  return { title: t("forgotTitle") };
+  // A one-off step, not a search result.
+  return { title: t("forgotTitle"), robots: { index: false, follow: true } };
 }
 
 export default async function ForgotPasswordPage({ params }: PageProps<"/[locale]/forgot-password">) {
