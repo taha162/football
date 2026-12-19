@@ -16,11 +16,13 @@ import { ActionForm, Hidden, SubmitButton } from "@/components/ui/action-form";
 import { buttonClass } from "@/components/ui/button";
 import { Container } from "@/components/ui/primitives";
 import { LinkButton } from "@/components/ui/link-button";
+import { NOINDEX } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/players/[id]">): Promise<Metadata> {
   const supabase = await createClient();
   const { data } = await supabase.from("profiles").select("display_name").eq("id", (await params).id).maybeSingle();
-  return { title: data?.display_name ?? "—" };
+  // A member's own page: reachable by link, never a search result.
+  return { title: data?.display_name ?? "—", robots: NOINDEX };
 }
 
 export default async function PlayerPage({ params }: PageProps<"/[locale]/players/[id]">) {

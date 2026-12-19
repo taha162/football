@@ -5,10 +5,12 @@ import { getCurrentUser, safeNext } from "@/lib/auth";
 import { AuthShell, OtherWay } from "@/components/auth/auth-shell";
 import { SignInForm } from "@/components/auth/auth-forms";
 import { Alert } from "@/components/ui/primitives";
+import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/sign-in">): Promise<Metadata> {
-  const t = await getTranslations({ locale: (await params).locale, namespace: "auth" });
-  return { title: t("signIn") };
+  const { locale } = await params;
+  const [t, meta] = await Promise.all([getTranslations({ locale, namespace: "auth" }), getTranslations({ locale, namespace: "meta" })]);
+  return pageMetadata({ path: `/${locale}/sign-in`, title: t("signIn"), description: t("signInSubtitle"), siteName: meta("appName") });
 }
 
 export default async function SignInPage({ params, searchParams }: PageProps<"/[locale]/sign-in">) {

@@ -721,6 +721,26 @@ select vault.create_secret('<قيمة CRON_SECRET>', 'push_secret');
 - **أندرويد:** حساب Firebase نفسه (`FIREBASE_SERVICE_ACCOUNT`).
 - **يرنّ فوراً** حين يطلب المتصل خوادم الاتصال، وحين يستطيع Supabase إيقاظ الموقع (القسم 22).
 
+## 26) الظهور في بحث Google (Search Console)
+
+الموقع جاهز للفهرسة من الكود: لكل صفحة عامة عنوان ووصف خاصان بها، ورابط أساسي (canonical)، وصورة مشاركة. وفيه بيانات منظمة (JSON-LD): الموقع والجهة في الرئيسية، والملعب في صفحة الملعب، والمباراة في صفحة المباراة. الصفحات الخاصة وصفحات الخطوة الواحدة عليها `noindex`، والصفحة غير الموجودة ترجع 404.
+
+- خريطة الموقع: `https://al-malab.vercel.app/sitemap.xml`
+- ملف الزواحف: `https://al-malab.vercel.app/robots.txt`
+
+### إضافة الموقع في Search Console
+
+النطاق `vercel.app` ليس ملكك، فلا يمكن إضافة الموقع كـ«نطاق» (Domain)، لأن ذلك يحتاج سجل DNS. أضفه كـ«بادئة رابط» (URL prefix):
+
+1. افتح [Search Console](https://search.google.com/search-console) ← Add property ← **URL prefix** ← `https://al-malab.vercel.app/`.
+2. اختر طريقة **HTML tag**. ستظهر وسم مثل `<meta name="google-site-verification" content="XXXX">`. انسخ القيمة داخل `content` فقط.
+3. في Vercel: Settings ← Environment Variables ← أضف `GOOGLE_SITE_VERIFICATION` بتلك القيمة، لبيئة Production. ثم أعد النشر.
+4. ارجع إلى Search Console واضغط Verify.
+5. من Sitemaps أرسل `sitemap.xml`.
+6. من URL Inspection افحص `https://al-malab.vercel.app/ar` وصفحة ملعب، ثم اطلب الفهرسة (Request indexing).
+
+بعدها راقب: Pages (ما فُهرس وما لم يُفهرس ولماذا)، وCore Web Vitals، وManual actions. إن ربطت نطاقاً خاصاً لاحقاً: اضبط `NEXT_PUBLIC_SITE_URL` عليه، وأضفه في Search Console كنطاق (Domain) عبر سجل TXT.
+
 ## قائمة التحقق قبل الإطلاق
 
 - [ ] الـ migrations مطبّقة، و `/api/health` يُرجع `ok`

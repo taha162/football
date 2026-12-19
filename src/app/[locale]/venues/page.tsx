@@ -9,10 +9,16 @@ import { Input } from "@/components/ui/field";
 import { Container, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { Pagination } from "@/components/ui/pagination";
 import { LinkButton } from "@/components/ui/link-button";
+import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/venues">): Promise<Metadata> {
-  const t = await getTranslations({ locale: (await params).locale, namespace: "venues" });
-  return { title: t("title") };
+  const { locale } = await params;
+  const [t, seo, meta] = await Promise.all([
+    getTranslations({ locale, namespace: "venues" }),
+    getTranslations({ locale, namespace: "seo" }),
+    getTranslations({ locale, namespace: "meta" }),
+  ]);
+  return pageMetadata({ path: `/${locale}/venues`, title: t("title"), description: seo("venues"), siteName: meta("appName") });
 }
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 80) : undefined);

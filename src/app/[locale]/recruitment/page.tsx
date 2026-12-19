@@ -11,10 +11,16 @@ import { buttonClass } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import { Badge, Card, CardBody, Container, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { LinkButton } from "@/components/ui/link-button";
+import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/recruitment">): Promise<Metadata> {
-  const t = await getTranslations({ locale: (await params).locale, namespace: "recruitment" });
-  return { title: t("title") };
+  const { locale } = await params;
+  const [t, seo, meta] = await Promise.all([
+    getTranslations({ locale, namespace: "recruitment" }),
+    getTranslations({ locale, namespace: "seo" }),
+    getTranslations({ locale, namespace: "meta" }),
+  ]);
+  return pageMetadata({ path: `/${locale}/recruitment`, title: t("title"), description: seo("recruitment"), siteName: meta("appName") });
 }
 
 export default async function RecruitmentPage({ params, searchParams }: PageProps<"/[locale]/recruitment">) {

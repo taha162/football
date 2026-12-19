@@ -27,6 +27,7 @@ import { Container } from "@/components/ui/primitives";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import "../globals.css";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { SHARE_IMAGE } from "@/lib/seo";
 
 const cairo = Cairo({ subsets: ["arabic", "latin"], variable: "--font-cairo", display: "swap" });
 // Arabic pages are set in Cairo only. The Latin faces aren't preloaded, so a
@@ -60,9 +61,11 @@ export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Pr
     metadataBase: new URL(publicEnv.siteUrl),
     title: { default: t("title"), template: `%s · ${t("appName")}` },
     description: t("description"),
-    // The share image (opengraph-image.png beside the root layout) shows the full logo.
-    openGraph: { type: "website", siteName: t("appName"), title: t("title"), description: t("description"), locale: "ar_IQ" },
-    twitter: { card: "summary_large_image", title: t("title"), description: t("description") },
+    // Pages without metadata of their own (the rest use pageMetadata, src/lib/seo.ts).
+    openGraph: { type: "website", siteName: t("appName"), title: t("title"), description: t("description"), locale: "ar_IQ", images: [SHARE_IMAGE] },
+    twitter: { card: "summary_large_image", title: t("title"), description: t("description"), images: [SHARE_IMAGE] },
+    // Google Search Console's HTML-tag check: the token Search Console gives, set as an environment variable (none until then).
+    ...(process.env.GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } } : {}),
   };
 }
 

@@ -5,10 +5,12 @@ import { getCurrentUser } from "@/lib/auth";
 import { AuthShell, OtherWay, SignUpSteps } from "@/components/auth/auth-shell";
 import { SignUpForm, WhatsappSignUpForm } from "@/components/auth/auth-forms";
 import { whatsappConfig } from "@/lib/whatsapp";
+import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/sign-up">): Promise<Metadata> {
-  const t = await getTranslations({ locale: (await params).locale, namespace: "auth" });
-  return { title: t("createAccount") };
+  const { locale } = await params;
+  const [t, meta] = await Promise.all([getTranslations({ locale, namespace: "auth" }), getTranslations({ locale, namespace: "meta" })]);
+  return pageMetadata({ path: `/${locale}/sign-up`, title: t("createAccount"), description: t("signUpSubtitle"), siteName: meta("appName") });
 }
 
 type Method = "email" | "whatsapp";

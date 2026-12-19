@@ -5,6 +5,7 @@ import { routing } from "./i18n/routing";
 import { contentSecurityPolicy, newNonce } from "./lib/csp";
 import { sessionCookieOptions } from "./lib/env";
 import { logger } from "./lib/log";
+import { isKnownSection } from "./lib/page-sections";
 import { hasSecondFactor, needsSecondStep } from "./lib/second-factor";
 import { isSensitivePath } from "./lib/sensitive-paths";
 import { sessionTooOld } from "./lib/session-policy";
@@ -43,6 +44,15 @@ export async function proxy(request: NextRequest) {
   const csp = contentSecurityPolicy(nonce);
   headers.set("x-nonce", nonce);
   headers.set("content-security-policy", csp);
+  // A page that doesn't exist: its own (localized) 404 page, with a real 404
+  // status. Left to the page, the status would already be sent as 200 when
+  // the 404 is known (the layout streams), and search engines would call it a
+  // soft 404.
+  if (!isKnownSection(request.nextUrl.pathname, routing.locales)) {
+    const missing = NextResponse.rewrite(request.nextUrl, { status: 404, request: { headers } });
+    missing.headers.set("Content-Security-Policy", csp);
+    return missing;
+  }
   const response = intl(new NextRequest(request, { headers }));
   // Redirect responses don't need a session refresh.
   if (response.headers.get("location")) return response;

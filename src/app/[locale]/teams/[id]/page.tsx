@@ -21,10 +21,21 @@ import { Select, Textarea } from "@/components/ui/field";
 import { Alert, Badge, Card, CardBody, Container, Section, Stat } from "@/components/ui/primitives";
 import { LinkButton } from "@/components/ui/link-button";
 import { LiveTopics } from "@/components/layout/live-topics";
+import { pageMetadata, placeName } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/teams/[id]">): Promise<Metadata> {
-  const team = await getTeam((await params).id);
-  return { title: team?.name ?? "—" };
+  const { locale, id } = await params;
+  const team = await getTeam(id);
+  if (!team) return { title: "—" };
+  const [seo, meta] = await Promise.all([getTranslations({ locale, namespace: "seo" }), getTranslations({ locale, namespace: "meta" })]);
+  const summary = seo("team", { name: team.name, place: placeName(team.area, team.city) ?? "none" });
+  return pageMetadata({
+    path: `/${locale}/teams/${id}`,
+    title: team.name,
+    description: team.description?.trim() ? `${summary} ${team.description}` : summary,
+    siteName: meta("appName"),
+    index: !team.is_hidden && !team.is_archived,
+  });
 }
 
 export default async function TeamPage({ params }: PageProps<"/[locale]/teams/[id]">) {

@@ -21,11 +21,24 @@ import { buttonClass } from "@/components/ui/button";
 import { Alert, Badge, Card, CardBody, Container, Section } from "@/components/ui/primitives";
 import { LinkButton } from "@/components/ui/link-button";
 import { LiveTopics } from "@/components/layout/live-topics";
+import { absoluteUrl, jsonLd, pageMetadata, placeName } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/matches/[id]">): Promise<Metadata> {
-  const { id } = await params;
+  const { locale, id } = await params;
   const match = await getMatch(id);
-  return { title: match?.title ?? "—" };
+  if (!match) return { title: "—" };
+  const [seo, meta] = await Promise.all([getTranslations({ locale, namespace: "seo" }), getTranslations({ locale, namespace: "meta" })]);
+  const where = match.venue?.name ?? placeName(match.area, match.city);
+  const when = formatDateTime(match.starts_at, locale, match.city?.timezone ?? "Asia/Baghdad");
+  const summary = seo("match", { title: match.title, place: where ?? "none", when });
+  return pageMetadata({
+    path: `/${locale}/matches/${id}`,
+    title: match.title,
+    description: match.description?.trim() ? `${summary} ${match.description}` : summary,
+    siteName: meta("appName"),
+    // Past and cancelled matches stay reachable by link, but aren't search results.
+    index: !match.is_hidden && match.status !== "cancelled" && new Date(match.starts_at) > new Date(),
+  });
 }
 
 export default async function MatchPage({ params, searchParams }: PageProps<"/[locale]/matches/[id]">) {
@@ -74,8 +87,42 @@ export default async function MatchPage({ params, searchParams }: PageProps<"/[l
   const confirmedRoster = roster.filter((r) => r.status === "confirmed");
   const canReview = match.status === "completed" && (isParticipant || user?.id === match.organizer_id);
 
+  // The match as an event, for search engines: only what this page shows.
+  const place = match.venue?.name ?? placeName(match.area, match.city);
+  const structured = jsonLd({
+    "@context": "https://schema.org",
+    "@type": "SportsEvent",
+    name: match.title,
+    sport: "Soccer",
+    url: absoluteUrl(`/${locale}/matches/${id}`),
+    startDate: match.starts_at,
+    ...(match.ends_at ? { endDate: match.ends_at } : {}),
+    eventStatus: match.status === "cancelled" ? "https://schema.org/EventCancelled" : "https://schema.org/EventScheduled",
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    ...(match.description?.trim() ? { description: match.description.trim() } : {}),
+    ...(place
+      ? {
+          location: {
+            "@type": "Place",
+            name: place,
+            ...(match.venue?.address?.trim() || match.city
+              ? {
+                  address: {
+                    "@type": "PostalAddress",
+                    ...(match.venue?.address?.trim() ? { streetAddress: match.venue.address.trim() } : {}),
+                    ...(match.city ? { addressLocality: match.city.name_ar } : {}),
+                  },
+                }
+              : {}),
+            ...(point ? { geo: { "@type": "GeoCoordinates", latitude: point.lat, longitude: point.lng } } : {}),
+          },
+        }
+      : {}),
+  });
+
   return (
     <Container className="py-8">
+      {match.is_hidden ? null : <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structured }} />}
       {/* Live: the page reads itself again the moment its match changes (migration 0059). */}
       {user ? <LiveTopics userId={user.id} topics={[`match:${id}`]} /> : null}
       <div className="reveal-children mb-6 flex flex-col gap-3">

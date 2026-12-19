@@ -9,10 +9,16 @@ import { buttonClass } from "@/components/ui/button";
 import { Badge, Container, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { LinkButton } from "@/components/ui/link-button";
 import { CardCover } from "@/components/ui/card-cover";
+import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/tournaments">): Promise<Metadata> {
-  const t = await getTranslations({ locale: (await params).locale, namespace: "tournament" });
-  return { title: t("directory") };
+  const { locale } = await params;
+  const [t, seo, meta] = await Promise.all([
+    getTranslations({ locale, namespace: "tournament" }),
+    getTranslations({ locale, namespace: "seo" }),
+    getTranslations({ locale, namespace: "meta" }),
+  ]);
+  return pageMetadata({ path: `/${locale}/tournaments`, title: t("directory"), description: seo("tournaments"), siteName: meta("appName") });
 }
 
 export default async function TournamentsPage({ params, searchParams }: PageProps<"/[locale]/tournaments">) {
