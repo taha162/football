@@ -29,6 +29,8 @@ const securityHeaders = [
   // The microphone: voice notes and voice calls in conversations. Location: sharing it in a conversation.
   { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(self)" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+  // A window another site opens can't reach back into ours, nor ours into it (the site opens other sites with noopener).
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 ];
 
 const nextConfig: NextConfig = {

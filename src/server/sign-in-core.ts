@@ -5,7 +5,7 @@ import { authErrorCode } from "@/lib/auth-errors";
 import { logger } from "@/lib/log";
 import { looksLikePhone, normalizePhone } from "@/lib/phone";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { accountTag, allowed, buckets, countFailure } from "@/lib/throttle";
+import { accountTag, allowed, countFailure, passwordBuckets } from "@/lib/throttle";
 
 const email = z.string().trim().toLowerCase().email("invalid_email").max(254);
 
@@ -34,7 +34,7 @@ export async function passwordSignIn(client: SupabaseClient, field: "phone" | "e
     if (!parsed.success) return { ok: false, code: "validation", field: { name: "email", error: "invalid_email" } };
     account = address = parsed.data;
   }
-  const limits = await buckets(["signinDevice"], [["signinAccount", account]]);
+  const limits = await passwordBuckets(account);
   if (!(await allowed(limits, account))) return { ok: false, code: "too_many_attempts" };
   const via = address ? "email" : "phone";
   if (!address) {

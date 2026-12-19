@@ -9,6 +9,8 @@ export const routing = defineRouting({
   locales,
   defaultLocale: "ar",
   localePrefix: "always",
+  // One language: nothing to remember, so no NEXT_LOCALE cookie (bring it back with "en").
+  localeCookie: false,
 });
 
 export function isLocale(value: unknown): value is Locale {

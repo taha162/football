@@ -48,14 +48,15 @@ describe("profiles: moderation notes stay with the moderators", () => {
   });
 });
 
-describe("five failures, then the account waits", () => {
-  it("the per-account limits for wrong passwords and wrong codes are 5", async () => {
+describe("five failures, then the device (or the account) waits", () => {
+  it("5 wrong codes per account; 5 wrong passwords per account on one device, 30 across devices (0063)", async () => {
     const rows = await admin<{ key: string; value: number }>(
-      "select key, value::int as value from public.platform_settings where key in ('auth.signin_failures_per_account', 'auth.code_failures_per_account') order by key",
+      "select key, value::int as value from public.platform_settings where key in ('auth.signin_failures_per_account', 'auth.signin_failures_per_account_device', 'auth.code_failures_per_account') order by key",
     );
     expect(rows).toEqual([
       { key: "auth.code_failures_per_account", value: 5 },
-      { key: "auth.signin_failures_per_account", value: 5 },
+      { key: "auth.signin_failures_per_account", value: 30 },
+      { key: "auth.signin_failures_per_account_device", value: 5 },
     ]);
   });
 });

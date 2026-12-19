@@ -7,7 +7,7 @@
  * this header from the request; the layout stamps the two first-paint scripts.
  * An injected `<script>`, or an `onerror=` attribute in injected markup, has
  * no nonce and is blocked. Other responses (API routes, files) get the
- * nonce-less variant from next.config.ts.
+ * nonce-less variant from next.config.ts, which allows no inline script.
  *
  * Styles allow inline ones: React writes `style` attributes, which a nonce
  * can't cover. Data, live updates, pictures and voice notes come from
@@ -24,7 +24,8 @@ export function contentSecurityPolicy(nonce?: string): string {
   const evalInDev = isDev ? " 'unsafe-eval'" : "";
   return [
     "default-src 'self'",
-    nonce ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${evalInDev}` : `script-src 'self' 'unsafe-inline'${evalInDev}`,
+    // Without a nonce (API answers, files, a "not found" page outside the pages) no inline script runs at all.
+    nonce ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${evalInDev}` : `script-src 'self'${evalInDev}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${supabaseOrigin} https://tile.openstreetmap.org https://api.mapbox.com`,
     `media-src 'self' blob: ${supabaseOrigin}`,
