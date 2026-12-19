@@ -142,6 +142,10 @@ export const config = {
   matcher: [
     // Pages: everything but API routes, auth callbacks, Next internals and files (anything with a dot).
     "/((?!api|auth|_next|_vercel|.*\\..*).*)",
+    // A locale path with a dot (e.g. /ar/wp-login.php) is skipped by the rule above as if it were a
+    // file, yet nothing is served there: send it through so an unknown section gets a real 404, not a
+    // streamed 200. No real page under /ar or /en carries a dot (ids are UUIDs).
+    "/(ar|en)/:path*.:ext",
     // And, dot or not, whatever looks like a leaked file (the same patterns as src/lib/sensitive-paths.ts): answered 404 above.
     "/((?:.*/)?\\.(?!well-known(?:/|$))[^/]+(?:/.*)?)",
     "/(.*\\.(?:env|sql|sqlite3?|db|bak|backup|old|orig|save|swp|dump|log|ini|conf|cfg|pem|key|crt|p12|pfx|zip|tar|gz|tgz|bz2|xz|7z|rar|toml|ya?ml)(?:[./~].*)?)",
